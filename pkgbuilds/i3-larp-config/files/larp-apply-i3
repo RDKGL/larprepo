@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Apply Larp Linux Dark Noir i3wm dotfiles to the current user (backs up existing configs)
+SRC="/usr/share/larplinux/i3-larp-config"
+TARGET="$HOME/.config"
+BACKUP_DIR="$HOME/.config/larp-backup-$(date +%Y%m%d-%H%M%S)"
+
+if [[ ! -d "$SRC" ]]; then
+    echo "Error: $SRC not found."
+    exit 1
+fi
+
+mkdir -p "$TARGET"
+
+need_backup=0
+for d in i3 polybar rofi picom dunst kitty fastfetch; do
+    if [[ -d "$TARGET/$d" ]]; then
+        need_backup=1
+        break
+    fi
+done
+
+if [[ "$need_backup" -eq 1 ]]; then
+    mkdir -p "$BACKUP_DIR"
+    for d in i3 polybar rofi picom dunst kitty fastfetch; do
+        if [[ -d "$TARGET/$d" ]]; then
+            cp -a "$TARGET/$d" "$BACKUP_DIR/"
+        fi
+    done
+    echo "[i3-larp-config] Existing configs backed up to: $BACKUP_DIR"
+fi
+
+cp -a "$SRC/." "$TARGET/"
+chmod +x "$TARGET/i3/"*.sh "$TARGET/polybar/launch.sh" 2>/dev/null || true
+
+if [[ ! -f "$HOME/.xinitrc" && -f /etc/skel/.xinitrc ]]; then
+    cp /etc/skel/.xinitrc "$HOME/.xinitrc"
+    chmod +x "$HOME/.xinitrc"
+fi
+
+# Live reload if inside an active X11/i3 session
+if [[ -n "${DISPLAY:-}" ]]; then
+    if command -v feh >/dev/null 2>&1 && [[ -f /usr/share/larplinux/wallpapers/wallpaperi3.png ]]; then
+        feh --bg-fill /usr/share/larplinux/wallpapers/wallpaperi3.png 2>/dev/null || true
+    fi
+    if command -v i3-msg >/dev/null 2>&1; then
+        i3-msg restart >/dev/null 2>&1 || true
+    fi
+fi
+
+echo "[i3-larp-config] Larp Linux i3wm config applied!"
