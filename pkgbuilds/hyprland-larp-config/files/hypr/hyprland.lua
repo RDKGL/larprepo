@@ -73,8 +73,8 @@ hl.config({
     },
 
     input = {
-        kb_layout    = "us,ru",
-        kb_options   = "grp:alt_shift_toggle",
+        kb_layout    = os.getenv("XKB_DEFAULT_LAYOUT") or "us,ru",
+        kb_options   = os.getenv("XKB_DEFAULT_OPTIONS") or "grp:alt_shift_toggle",
         follow_mouse = 1,
         sensitivity  = 0,
         touchpad = {

@@ -288,6 +288,39 @@ class LarpInstaller:
         existing_env = env_path.read_text(encoding="utf-8") if env_path.is_file() else ""
         env_path.write_text((existing_env.rstrip() + "\n" + "\n".join(env_lines) + "\n").lstrip(), encoding="utf-8")
 
+        # 5. Patch Wayland WM configs (Hyprland, Sway, Niri) in /etc/skel so chosen keyboard
+        #    layouts & toggle shortcut apply directly inside Wayland compositors too!
+        effective_opts = toggle_opt if len(self.cfg.keyboard_layouts) > 1 else ""
+        self._patch_wayland_keyboard_configs(target, layouts_csv, effective_opts)
+
+    def _patch_wayland_keyboard_configs(self, target: Path, layouts_csv: str, toggle_opt: str) -> None:
+        """Apply chosen XKB layout & toggle option to Wayland WM configs in /etc/skel."""
+        skel_cfg = target / "etc" / "skel" / ".config"
+
+        # Hyprland (hyprland.lua)
+        hypr_lua = skel_cfg / "hypr" / "hyprland.lua"
+        if hypr_lua.is_file():
+            txt = hypr_lua.read_text(encoding="utf-8")
+            txt = re.sub(r'kb_layout\s*=\s*[^\n]+', f'kb_layout    = os.getenv("XKB_DEFAULT_LAYOUT") or "{layouts_csv}",', txt)
+            txt = re.sub(r'kb_options\s*=\s*[^\n]+', f'kb_options   = os.getenv("XKB_DEFAULT_OPTIONS") or "{toggle_opt}",', txt)
+            hypr_lua.write_text(txt, encoding="utf-8")
+
+        # Sway (sway/config)
+        sway_cfg = skel_cfg / "sway" / "config"
+        if sway_cfg.is_file():
+            txt = sway_cfg.read_text(encoding="utf-8")
+            txt = re.sub(r'xkb_layout\s+"[^"]*"', f'xkb_layout "{layouts_csv}"', txt)
+            txt = re.sub(r'xkb_options\s+"[^"]*"', f'xkb_options "{toggle_opt}"', txt)
+            sway_cfg.write_text(txt, encoding="utf-8")
+
+        # Niri (niri/config.kdl)
+        niri_cfg = skel_cfg / "niri" / "config.kdl"
+        if niri_cfg.is_file():
+            txt = niri_cfg.read_text(encoding="utf-8")
+            txt = re.sub(r'(\bxkb\s*\{[^}]*\blayout\s+)"[^"]*"', rf'\1"{layouts_csv}"', txt, flags=re.DOTALL)
+            txt = re.sub(r'(\bxkb\s*\{[^}]*\boptions\s+)"[^"]*"', rf'\1"{toggle_opt}"', txt, flags=re.DOTALL)
+            niri_cfg.write_text(txt, encoding="utf-8")
+
     def _configure_fonts_and_initramfs(self) -> None:
         """
         Copy any custom fonts from Live ISO into target system, refresh fontconfig cache,
