@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SRC="/usr/share/larplinux/hyprland-larp-config"
+CFG="$HOME/.config"
+
+if [[ ! -d "$SRC" ]]; then
+    echo "Ошибка: $SRC не найден."
+    exit 1
+fi
+
+mkdir -p "$CFG"
+for d in hypr waybar mako fuzzel larplinux kitty fastfetch; do
+    mkdir -p "$CFG/$d"
+    cp -a "$SRC/$d/." "$CFG/$d/"
+done
+chmod +x "$CFG/larplinux/scripts/"*.sh 2>/dev/null || true
+echo "[larp-apply-hyprland] Конфиг Hyprland Dark Noir применён в $CFG"

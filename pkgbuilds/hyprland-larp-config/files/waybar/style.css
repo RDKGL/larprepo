@@ -1,0 +1,52 @@
+/* Larp Linux Dark Noir + Crisp White Waybar Theme */
+* {
+    border: none;
+    border-radius: 0;
+    font-family: "JetBrainsMono Nerd Font", monospace;
+    font-size: 12px;
+    min-height: 0;
+}
+
+window#waybar {
+    background: rgba(10, 10, 12, 0.92);
+    color: #ffffff;
+    border-bottom: 2px solid #ffffff;
+}
+
+#workspaces button {
+    padding: 0 9px;
+    color: #7c7c88;
+    background: transparent;
+}
+
+#workspaces button.active,
+#workspaces button.focused {
+    color: #0a0a0c;
+    background: #ffffff;
+    font-weight: bold;
+}
+
+#workspaces button:hover {
+    color: #ffffff;
+    background: #1e1e24;
+}
+
+#clock {
+    color: #ffffff;
+    font-weight: bold;
+    padding: 0 12px;
+}
+
+#pulseaudio,
+#network,
+#cpu,
+#memory,
+#battery,
+#tray {
+    padding: 0 10px;
+    color: #d8d8e0;
+}
+
+#pulseaudio.muted {
+    color: #e03c4a;
+}
