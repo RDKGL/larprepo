@@ -38,7 +38,7 @@ def classify_nvidia_gpu(gpu_name: str) -> Optional[NvidiaInfo]:
     if re.search(r"\b(GB|AD|GA|TU)\d{2,3}[A-Z0-9]*\b", u):
         return NvidiaInfo(
             gpu_name=gpu_name,
-            series="Turing / Ampere / Ada / Blackwell (RTX 20–50 / GTX 16)",
+            series="Turing / Ampere / Ada / Blackwell (RTX 20-50 / GTX 16)",
             driver_branch="nvidia-open-dkms",
             driver_ru="nvidia-open-dkms + nvidia-utils (открытые модули ядра NVIDIA)",
             driver_en="nvidia-open-dkms + nvidia-utils (official open kernel modules)",
@@ -49,7 +49,7 @@ def classify_nvidia_gpu(gpu_name: str) -> Optional[NvidiaInfo]:
     if re.search(r"\b(GV|GP|GM)\d{2,3}[A-Z0-9]*\b", u):
         return NvidiaInfo(
             gpu_name=gpu_name,
-            series="Maxwell / Pascal / Volta (GTX 750 / 900 / 1000 / MX100–300)",
+            series="Maxwell / Pascal / Volta (GTX 750 / 900 / 1000 / MX100-300)",
             driver_branch="580xx",
             driver_ru="nvidia-580xx-dkms + nvidia-580xx-utils (ветка 580xx из AUR)",
             driver_en="nvidia-580xx-dkms + nvidia-580xx-utils (580xx legacy AUR branch)",
@@ -137,7 +137,7 @@ def classify_nvidia_gpu(gpu_name: str) -> Optional[NvidiaInfo]:
     ):
         return NvidiaInfo(
             gpu_name=gpu_name,
-            series="Turing / Ampere / Ada / Blackwell (RTX 20–50 / GTX 16)",
+            series="Turing / Ampere / Ada / Blackwell (RTX 20-50 / GTX 16)",
             driver_branch="nvidia-open-dkms",
             driver_ru="nvidia-open-dkms + nvidia-utils (открытые модули ядра NVIDIA)",
             driver_en="nvidia-open-dkms + nvidia-utils (official open kernel modules)",
@@ -156,7 +156,7 @@ def classify_nvidia_gpu(gpu_name: str) -> Optional[NvidiaInfo]:
     ):
         return NvidiaInfo(
             gpu_name=gpu_name,
-            series="Maxwell / Pascal / Volta (GTX 750 / 900 / 1000 / MX100–300)",
+            series="Maxwell / Pascal / Volta (GTX 750 / 900 / 1000 / MX100-300)",
             driver_branch="580xx",
             driver_ru="nvidia-580xx-dkms + nvidia-580xx-utils (ветка 580xx из AUR)",
             driver_en="nvidia-580xx-dkms + nvidia-580xx-utils (580xx legacy AUR branch)",
@@ -320,7 +320,7 @@ def detect_hardware_steps() -> list[tuple[str, str]]:
         pass
     results.append(("CPU", cpu_name))
 
-    # 2. All GPUs (via lspci — handles hybrid iGPU + NVIDIA / AMD dual-GPU setups)
+    # 2. All GPUs (via lspci - handles hybrid iGPU + NVIDIA / AMD dual-GPU setups)
     gpus: list[str] = []
     try:
         out = subprocess.check_output(["lspci"], text=True, stderr=subprocess.DEVNULL)
@@ -399,34 +399,62 @@ def find_fastfetch_config() -> Optional[Path]:
     return None
 
 
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
 def run_cmd(
     cmd: list[str],
     log: Optional[LogCallback] = None,
     input_text: Optional[str] = None,
     check: bool = True,
 ) -> subprocess.CompletedProcess:
-    """Execute a shell command cleanly and stream/log output."""
+    """Execute a shell command and stream output line-by-line in real time."""
     if log:
         log(f"$ {' '.join(cmd)}")
 
-    proc = subprocess.run(
+    if input_text is not None or log is None:
+        proc = subprocess.run(
+            cmd,
+            input=input_text,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+        if proc.stdout and log:
+            for line in proc.stdout.splitlines():
+                clean = _ANSI_RE.sub("", line).strip()
+                if clean:
+                    log(f"  {clean}")
+        if check and proc.returncode != 0:
+            raise RuntimeError(f"Команда завершилась с ошибкой ({proc.returncode}): {' '.join(cmd)}")
+        return proc
+
+    # Stream stdout/stderr live so long commands (pacstrap, mkinitcpio, paru) never look frozen
+    collected: list[str] = []
+    proc = subprocess.Popen(
         cmd,
-        input=input_text,
-        text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        check=False,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        bufsize=1,
     )
+    assert proc.stdout is not None
+    for raw_line in proc.stdout:
+        # Handle carriage-return progress updates cleanly
+        parts = raw_line.replace("\r\n", "\n").split("\r")
+        text_line = _ANSI_RE.sub("", parts[-1]).strip()
+        if text_line:
+            collected.append(text_line)
+            log(f"  {text_line}")
 
-    if proc.stdout and log:
-        for line in proc.stdout.splitlines():
-            if line.strip():
-                log(f"  {line}")
+    rc = proc.wait()
+    if check and rc != 0:
+        raise RuntimeError(f"Команда завершилась с ошибкой ({rc}): {' '.join(cmd)}")
 
-    if check and proc.returncode != 0:
-        raise RuntimeError(f"Команда завершилась с ошибкой ({proc.returncode}): {' '.join(cmd)}")
-
-    return proc
+    return subprocess.CompletedProcess(cmd, rc, "\n".join(collected), "")
 
 
 def run_chroot(

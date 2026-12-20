@@ -196,7 +196,7 @@ class LarpInstaller:
 
         # Selected Desktop Environment / Window Manager from [larprepo]
         if self.cfg.desktop == "i3":
-            pkgs.extend(["i3-larp-config", "ly"])
+            pkgs.extend(["i3-larp-config", "sddm", "larp-sddm-theme"])
 
         # Include paru directly via pacman if present in configured repos
         paru_from_repo = False
@@ -244,7 +244,7 @@ class LarpInstaller:
         # 3. Console TTY keyboard + Terminus font (Cyrillic + Unicode half-blocks)
         keymap = self.cfg.vconsole_keymap
         (target / "etc" / "vconsole.conf").write_text(
-            f"KEYMAP={keymap}\nFONT=ter-v16n\n",
+            f"KEYMAP={keymap}\nFONT=cyr-sun16\n",
             encoding="utf-8",
         )
 
@@ -322,15 +322,9 @@ class LarpInstaller:
             check=False,
         )
 
-        # Ultra-lightweight TUI Display Manager (ly) if a desktop/WM was selected
-        # Arch Linux ships ly as template unit ly@.service (must disable getty@tty2 first)
+        # Graphical Display Manager (SDDM + Wuthering Waves theme) if a desktop/WM was selected
         if self.cfg.desktop == "i3":
-            ly_template = target / "usr" / "lib" / "systemd" / "system" / "ly@.service"
-            if ly_template.is_file():
-                run_chroot(self.target, ["systemctl", "disable", "getty@tty2.service"], log=self.log, check=False)
-                run_chroot(self.target, ["systemctl", "enable", "ly@tty2.service"], log=self.log, check=False)
-            else:
-                run_chroot(self.target, ["systemctl", "enable", "ly.service"], log=self.log, check=False)
+            run_chroot(self.target, ["systemctl", "enable", "sddm.service"], log=self.log, check=False)
 
     def _configure_users(self) -> None:
         target = Path(self.target)

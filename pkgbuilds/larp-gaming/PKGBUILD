@@ -1,6 +1,6 @@
 # Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
 pkgname=larp-gaming
-pkgver=1.0.1
+pkgver=1.0.0
 pkgrel=1
 pkgdesc="Larp Linux One-Shot Gaming Setup (Steam, MangoHud, GOverlay, GameMode, Gamescope, Wine-Staging, 32-bit libs)"
 arch=('any')

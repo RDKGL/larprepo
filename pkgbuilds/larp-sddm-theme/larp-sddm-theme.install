@@ -1,0 +1,11 @@
+post_install() {
+    if command -v fc-cache >/dev/null 2>&1; then
+        fc-cache -f >/dev/null 2>&1 || true
+    fi
+    echo "==> [larp-sddm-theme] Тема Wuthering Waves активирована в /etc/sddm.conf.d/10-larp-theme.conf"
+    echo "==> Включите SDDM (если ещё не включён): sudo systemctl enable sddm.service"
+}
+
+post_upgrade() {
+    post_install
+}

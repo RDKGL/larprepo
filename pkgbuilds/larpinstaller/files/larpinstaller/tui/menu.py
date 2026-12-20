@@ -103,7 +103,7 @@ def select_installer_language(stdscr) -> str:
 
         for i, (_, label) in enumerate(options):
             row = top + 4 + i
-            line = f"  ▸ {label}".ljust(box_w - 5)[: box_w - 5]
+            line = f"  ▶ {label}".ljust(box_w - 5)[: box_w - 5]
             if i == idx:
                 safe_addstr(stdscr, row, left + 2, line, curses.color_pair(C_ACCENT_INV) | curses.A_BOLD)
             else:
@@ -207,11 +207,11 @@ def run_hardware_probe_screen(stdscr, lang: str, demo_mode: bool, demo_nvidia: s
                     break
                 k, v = hw_items[i]
                 attr = curses.color_pair(C_CYAN) | curses.A_BOLD if k == "GPU Drv" else curses.color_pair(C_OK)
-                safe_addstr(stdscr, row, box_x, f"  ✓ {k:<7}: {v}"[:box_w], attr)
+                safe_addstr(stdscr, row, box_x, f"  + {k:<7}: {v}"[:box_w], attr)
                 row += 1
 
             if row < h - 3:
-                m_icon = "✓" if mirror_done else "⟳"
+                m_icon = "+" if mirror_done else "~"
                 m_attr = curses.color_pair(C_OK) if mirror_done else curses.color_pair(C_WARN)
                 safe_addstr(stdscr, row, box_x, f"  {m_icon} {'Mirror':<7}: {mirror_result['label']}"[:box_w], m_attr)
 
@@ -269,7 +269,7 @@ def draw_wizard_chrome(
 
     # Step progress indicator on top-right
     step_label = f"{tr(lang, 'w_step')} {step_num} {tr(lang, 'w_of')} {TOTAL_STEPS}"
-    dots = " ".join("●" if i <= step_num else "○" for i in range(1, TOTAL_STEPS + 1))
+    dots = " ".join("■" if i <= step_num else "·" for i in range(1, TOTAL_STEPS + 1))
     if w >= 80:
         safe_addstr(stdscr, 1, w - len(step_label) - 4, step_label, curses.color_pair(C_HEADER) | curses.A_BOLD)
         safe_addstr(stdscr, 2, w - len(dots) - 4, dots, curses.color_pair(C_ACCENT))
@@ -364,7 +364,7 @@ def step_searchable_single(
 
         safe_addstr(
             stdscr, cy + 1, cx,
-            f"{tr(lang, 'search_lbl')} {query}▏".ljust(cw)[:cw],
+            f"{tr(lang, 'search_lbl')} {query}_".ljust(cw)[:cw],
             curses.color_pair(C_CYAN) | curses.A_BOLD,
         )
         safe_addstr(stdscr, cy + 2, cx, "─" * cw, curses.color_pair(C_DIM))
@@ -377,7 +377,7 @@ def step_searchable_single(
             start = max(0, min(idx - visible // 2, len(filtered) - visible))
             for draw_i, item_i in enumerate(range(start, min(len(filtered), start + visible))):
                 val = filtered[item_i]
-                marker = "●" if val == current_value else "○"
+                marker = "■" if val == current_value else "·"
                 line = f" {marker} {val}"[:cw].ljust(cw)
                 if item_i == idx:
                     safe_addstr(stdscr, list_top + draw_i, cx, line, curses.color_pair(C_ACCENT_INV) | curses.A_BOLD)
@@ -438,10 +438,10 @@ def step_searchable_multi(
 
         safe_addstr(
             stdscr, cy + 1, cx,
-            f"{tr(lang, 'search_lbl')} {query}▏".ljust(cw)[:cw],
+            f"{tr(lang, 'search_lbl')} {query}_".ljust(cw)[:cw],
             curses.color_pair(C_CYAN) | curses.A_BOLD,
         )
-        sel_preview = f"{tr(lang, 'selected_lbl')} " + (", ".join(selected) if selected else "—")
+        sel_preview = f"{tr(lang, 'selected_lbl')} " + (", ".join(selected) if selected else "-")
         safe_addstr(stdscr, cy + 2, cx, sel_preview[:cw], curses.color_pair(C_OK) if selected else curses.color_pair(C_WARN))
         safe_addstr(stdscr, cy + 3, cx, "─" * cw, curses.color_pair(C_DIM))
 
@@ -454,7 +454,7 @@ def step_searchable_multi(
             for draw_i, item_i in enumerate(range(start, min(len(filtered), start + visible))):
                 code, label = filtered[item_i]
                 is_sel = code in selected
-                box_c = "[✓]" if is_sel else "[ ]"
+                box_c = "[+]" if is_sel else "[ ]"
                 line = f" {box_c} {code:<18} {label}"[:cw].ljust(cw)
                 if item_i == idx:
                     safe_addstr(stdscr, list_top + draw_i, cx, line, curses.color_pair(C_ACCENT_INV) | curses.A_BOLD)
@@ -533,7 +533,7 @@ def step_single_choice(
         for i, (oid, label, sub) in enumerate(options):
             if row >= cy + ch - 1:
                 break
-            marker = "●" if oid == current_value else "○"
+            marker = "■" if oid == current_value else "·"
             line = f" {marker} {label}"[:cw].ljust(cw)
             if i == idx:
                 safe_addstr(stdscr, row, cx, line, curses.color_pair(C_ACCENT_INV) | curses.A_BOLD)
@@ -635,7 +635,7 @@ def step_disk(stdscr, cfg: InstallConfig) -> str:
             safe_addstr(stdscr, cy + 1, cx, f"• {preview} ({cfg.filesystem})"[:cw], curses.color_pair(C_CYAN))
         else:
             parts_now = list_partitions(cfg.disk, demo_mode=cfg.demo_mode) if cfg.disk else []
-            p_summary = ", ".join(f"{p[0]} ({p[1].split(' ')[0]})" for p in parts_now[:4]) if parts_now else "—"
+            p_summary = ", ".join(f"{p[0]} ({p[1].split(' ')[0]})" for p in parts_now[:4]) if parts_now else "-"
             safe_addstr(stdscr, cy + 1, cx, f"• Разделы: {p_summary}"[:cw] if lang == "ru" else f"• Partitions: {p_summary}"[:cw], curses.color_pair(C_CYAN))
 
         r = cy + 3
@@ -655,12 +655,12 @@ def step_disk(stdscr, cfg: InstallConfig) -> str:
 
             col1 = 27
             val_w = max(8, cw - col1 - 4)
-            v_trunc = val if len(val) <= val_w else val[: val_w - 1] + "…"
-            line = f" ▸ {label:<{col1}} {v_trunc}"[:cw].ljust(cw)
+            v_trunc = val if len(val) <= val_w else val[: val_w - 1] + "..."
+            line = f" ▶ {label:<{col1}} {v_trunc}"[:cw].ljust(cw)
             if i == idx:
                 safe_addstr(stdscr, r, cx, line, curses.color_pair(C_ACCENT_INV) | curses.A_BOLD)
             else:
-                safe_addstr(stdscr, r, cx, f" ▸ {label:<{col1}} ", curses.color_pair(C_NORMAL))
+                safe_addstr(stdscr, r, cx, f" ▶ {label:<{col1}} ", curses.color_pair(C_NORMAL))
                 is_missing = (
                     (k == "disk" and not cfg.disk)
                     or (k == "boot" and not cfg.manual_boot_part)
@@ -684,8 +684,8 @@ def step_disk(stdscr, cfg: InstallConfig) -> str:
                 cfg.partition_mode = modal_select_single(
                     stdscr, tr(lang, "t_disk_mode"),
                     [
-                        ("auto", f"{tr(lang, 'opt_auto')} — {tr(lang, 'opt_auto_desc')}"),
-                        ("manual", f"{tr(lang, 'opt_manual')} — {tr(lang, 'opt_manual_desc')}"),
+                        ("auto", f"{tr(lang, 'opt_auto')} - {tr(lang, 'opt_auto_desc')}"),
+                        ("manual", f"{tr(lang, 'opt_manual')} - {tr(lang, 'opt_manual_desc')}"),
                     ],
                     cfg.partition_mode, lang=lang,
                 )
@@ -693,7 +693,7 @@ def step_disk(stdscr, cfg: InstallConfig) -> str:
                 if not disks:
                     modal_info(stdscr, tr(lang, "no_disks_title"), [tr(lang, "no_disks_msg")], danger=True, lang=lang)
                 else:
-                    disk_opts = [(d.path, f"{d.size} — {d.model} [{d.tran or 'disk'}]") for d in disks]
+                    disk_opts = [(d.path, f"{d.size} - {d.model} [{d.tran or 'disk'}]") for d in disks]
                     sel = modal_select_single(
                         stdscr, tr(lang, "t_disk_select") + (" (DEMO)" if cfg.demo_mode else ""),
                         disk_opts, cfg.disk,
@@ -784,13 +784,13 @@ def step_kernels(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> str:
 
         row = cy + 2
         if legacy_nv:
-            safe_addstr(stdscr, row, cx, f"★ {tr(lang, 'w_s6_lts_tip')}"[:cw], curses.color_pair(C_WARN) | curses.A_BOLD)
+            safe_addstr(stdscr, row, cx, f"* {tr(lang, 'w_s6_lts_tip')}"[:cw], curses.color_pair(C_WARN) | curses.A_BOLD)
             row += 2
 
         for i, (kname, kdesc) in enumerate(AVAILABLE_KERNELS):
             is_sel = kname in selected
-            box_c = "[✓]" if is_sel else "[ ]"
-            line = f" {box_c} {kname:<12} — {kdesc}"[:cw].ljust(cw)
+            box_c = "[+]" if is_sel else "[ ]"
+            line = f" {box_c} {kname:<12} - {kdesc}"[:cw].ljust(cw)
             if i == idx:
                 safe_addstr(stdscr, row, cx, line, curses.color_pair(C_ACCENT_INV) | curses.A_BOLD)
             elif is_sel:
@@ -825,8 +825,8 @@ def step_gpu(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> str:
         f"• GPU: {', '.join(gpu_plan.gpus) if gpu_plan.gpus else 'Generic VGA'}",
         f"• Plan: {gpu_plan.summary(lang)}",
         f"• pacman: {', '.join(gpu_plan.pacman_packages[:6]) + ('...' if len(gpu_plan.pacman_packages) > 6 else '') if gpu_plan.pacman_packages else 'mesa'}",
-        f"• paru (AUR): {', '.join(gpu_plan.aur_packages) if gpu_plan.aur_packages else '—'}",
-        f"• Early KMS: {' '.join(gpu_plan.early_kms_modules) if gpu_plan.early_kms_modules else '—'}",
+        f"• paru (AUR): {', '.join(gpu_plan.aur_packages) if gpu_plan.aur_packages else '-'}",
+        f"• Early KMS: {' '.join(gpu_plan.early_kms_modules) if gpu_plan.early_kms_modules else '-'}",
     ]
     nav, choice = step_single_choice(
         stdscr, cfg, 8,
@@ -870,11 +870,11 @@ def step_network_and_host(stdscr, cfg: InstallConfig) -> str:
                 else:
                     safe_addstr(stdscr, r, cx, line, curses.color_pair(C_OK) | curses.A_BOLD)
                 continue
-            line = f" ▸ {label:<22} {val}"[:cw].ljust(cw)
+            line = f" ▶ {label:<22} {val}"[:cw].ljust(cw)
             if i == idx:
                 safe_addstr(stdscr, r, cx, line, curses.color_pair(C_ACCENT_INV) | curses.A_BOLD)
             else:
-                safe_addstr(stdscr, r, cx, f" ▸ {label:<22} ", curses.color_pair(C_NORMAL))
+                safe_addstr(stdscr, r, cx, f" ▶ {label:<22} ", curses.color_pair(C_NORMAL))
                 safe_addstr(stdscr, r, cx + 26, val[: cw - 26], curses.color_pair(C_ACCENT))
             r += 2
 
@@ -933,7 +933,7 @@ def step_root_and_user(stdscr, cfg: InstallConfig) -> str:
                     safe_addstr(stdscr, r, cx, line, attr)
                 continue
 
-            prefix = "🔒 " if k == "role" else " ▸ "
+            prefix = "[#] " if k == "role" else " ▶ "
             col1 = 20
             line = f"{prefix}{label:<{col1}} {val}"[:cw].ljust(cw)
             if i == idx:
@@ -1020,7 +1020,7 @@ def step_summary_and_confirm(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> t
             (tr(lang, "s_profile"),  desktop_s),
             (tr(lang, "s_gpu"),      gpu_s),
             (tr(lang, "s_net"),      f"{cfg.network}  •  {cfg.hostname}"),
-            (tr(lang, "s_user"),     f"{cfg.username} (sudo ✓)  •  Root ✓"),
+            (tr(lang, "s_user"),     f"{cfg.username} (sudo +)  •  Root +"),
         ]
 
         r = cy + 1
@@ -1076,46 +1076,186 @@ def step_summary_and_confirm(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> t
 
 
 # ---------------------------------------------------------------------------
-# Installation Progress & 15-Second Spinning LARP! Reboot Screen
+# Installation Progress Dashboard & 15-Second Spinning LARP! Reboot Screen
 # ---------------------------------------------------------------------------
 
-def _draw_install_progress(stdscr, pct: int, log_lines: list[str], cfg: InstallConfig) -> None:
+_INSTALL_STAGES_RU = [
+    (5,  "Зеркала и репозитории"),
+    (15, "Разметка диска"),
+    (26, "Установка пакетов"),
+    (54, "Система, локаль и звук"),
+    (72, "Root и пользователь"),
+    (78, "Настройка paru и репо"),
+    (84, "Драйверы видеокарты"),
+    (90, "Ядро, ZRAM и Limine"),
+]
+
+_INSTALL_STAGES_EN = [
+    (5,  "Mirrors & repositories"),
+    (15, "Disk partitioning"),
+    (26, "Installing packages"),
+    (54, "System, locale & audio"),
+    (72, "Root & sudo user"),
+    (78, "Configuring paru & repo"),
+    (84, "GPU drivers"),
+    (90, "Kernel, ZRAM & Limine"),
+]
+
+_SPINNER_FRAMES = ("|", "/", "-", "\\")
+
+
+def _extract_clean_activity(log_lines: list[str], stage_msg: str, lang: str) -> str:
+    """Turn the latest raw log line into a short, clean single-line status."""
+    for raw in reversed(log_lines[-15:]):
+        s = raw.strip()
+        if not s or s.startswith("$ "):
+            continue
+        if s.startswith("[") and "]" in s:
+            return s.split("]", 1)[1].strip()
+        low = s.lower()
+        if any(k in low for k in ("installing ", "downloading ", "upgrading ", "creating ", "generating ", "enabling ", "building ")):
+            return s
+    if stage_msg and "]" in stage_msg:
+        return stage_msg.split("]", 1)[1].strip()
+    return stage_msg or ("Выполняется установка..." if lang == "ru" else "Installing...")
+
+
+def _draw_install_progress(
+    stdscr,
+    pct: int,
+    stage_msg: str,
+    log_lines: list[str],
+    cfg: InstallConfig,
+    elapsed_sec: float,
+    tick: int,
+    angle: float,
+    show_logs: bool = False,
+) -> None:
     lang = cfg.ui_lang
     stdscr.erase()
     h, w = stdscr.getmaxyx()
     title = tr(lang, "inst_title_demo") if cfg.demo_mode else tr(lang, "inst_title_real")
 
     draw_box(
-        stdscr, 1, 2, h - 2, w - 4, title=title,
+        stdscr, 0, 1, h - 1, w - 2, title=title,
         border_attr=curses.color_pair(C_ACCENT),
         title_attr=curses.color_pair(C_ACCENT) | curses.A_BOLD,
     )
 
+    spin = _SPINNER_FRAMES[tick % len(_SPINNER_FRAMES)]
+    mins, secs = divmod(int(elapsed_sec), 60)
+    timer_str = f"[{spin}] {mins:02d}:{secs:02d}"
+    pct_clamped = max(0, min(100, pct))
+
+    if show_logs:
+        # Optional raw-log view toggled by pressing 'L'
+        safe_addstr(stdscr, 2, 4, (stage_msg or tr(lang, "inst_banner_real"))[: max(10, w - len(timer_str) - 10)], curses.color_pair(C_CYAN) | curses.A_BOLD)
+        safe_addstr(stdscr, 2, max(4, w - len(timer_str) - 4), timer_str, curses.color_pair(C_ACCENT) | curses.A_BOLD)
+
+        bar_w = max(12, w - 18)
+        filled = int(bar_w * pct_clamped / 100)
+        bar = "█" * filled + "░" * (bar_w - filled)
+        safe_addstr(stdscr, 4, 4, f"[{bar}] {pct_clamped:3d}%", curses.color_pair(C_ACCENT) | curses.A_BOLD)
+
+        log_top = 6
+        log_h = max(5, h - log_top - 3)
+        draw_box(
+            stdscr, log_top, 4, log_h, w - 8, title=tr(lang, "inst_log"),
+            border_attr=curses.color_pair(C_DIM),
+            title_attr=curses.color_pair(C_DIM),
+        )
+        max_rows = max(1, log_h - 2)
+        for i, line in enumerate(log_lines[-max_rows:]):
+            low = line.lower()
+            if line.startswith("[done]"):
+                attr = curses.color_pair(C_OK) | curses.A_BOLD
+            elif line.startswith("$ ") or line.startswith("["):
+                attr = curses.color_pair(C_CYAN)
+            elif "warning" in low or "внимание" in low or "error" in low or "ошибка" in low:
+                attr = curses.color_pair(C_WARN)
+            else:
+                attr = curses.color_pair(C_NORMAL)
+            safe_addstr(stdscr, log_top + 1 + i, 6, line[: w - 12], attr)
+
+        hint = "L - скрыть лог" if lang == "ru" else "L - hide log"
+        if cfg.demo_mode:
+            hint += "  •  " + tr(lang, "inst_abort_hint")
+        safe_addstr(stdscr, h - 2, max(4, (w - len(hint)) // 2), hint, curses.color_pair(C_DIM))
+        stdscr.refresh()
+        return
+
+    # --- Clean Minimalist Installation View (default) ---
+    safe_addstr(stdscr, 2, max(4, w - len(timer_str) - 4), timer_str, curses.color_pair(C_ACCENT) | curses.A_BOLD)
     if cfg.demo_mode:
-        safe_addstr(stdscr, 3, 5, tr(lang, "inst_banner_demo"), curses.color_pair(C_WARN) | curses.A_BOLD)
+        safe_addstr(stdscr, 2, 4, "DEMO", curses.color_pair(C_WARN) | curses.A_BOLD)
+
+    stages = _INSTALL_STAGES_RU if lang == "ru" else _INSTALL_STAGES_EN
+    active_idx = 0
+    for idx, (thresh, _) in enumerate(stages):
+        if pct_clamped >= thresh:
+            active_idx = idx
+    if pct_clamped >= 100:
+        active_idx = len(stages)
+
+    # Vertical centering for the minimalist block (spinning LARP! + status + bar + 2-col checklist)
+    block_h = 17
+    top_y = max(3, (h - block_h) // 2)
+
+    # 1. Centered 3D spinning LARP!
+    draw_spinning_larp(stdscr, top_y + 3, w // 2, angle)
+
+    # 2. Active stage headline + clean 1-line live activity
+    if active_idx < len(stages):
+        stage_title = stages[active_idx][1]
     else:
-        safe_addstr(stdscr, 3, 5, tr(lang, "inst_banner_real"), curses.color_pair(C_CYAN) | curses.A_BOLD)
+        stage_title = "Установка завершена!" if lang == "ru" else "Installation complete!"
+    headline = f"{stage_title}..." if pct_clamped < 100 else stage_title
+    safe_addstr(stdscr, top_y + 8, max(4, (w - len(headline)) // 2), headline[: w - 8], curses.color_pair(C_HEADER) | curses.A_BOLD)
 
-    bar_w = max(10, w - 18)
-    filled = int(bar_w * max(0, min(100, pct)) / 100)
-    bar = "█" * filled + "░" * (bar_w - filled)
-    safe_addstr(stdscr, 5, 5, f"[{bar}] {pct:3d}%", curses.color_pair(C_ACCENT) | curses.A_BOLD)
+    activity = _extract_clean_activity(log_lines, stage_msg, lang)
+    act_max = min(68, w - 10)
+    if len(activity) > act_max:
+        activity = activity[: act_max - 3] + "..."
+    safe_addstr(stdscr, top_y + 9, max(4, (w - len(activity)) // 2), activity, curses.color_pair(C_DIM))
 
-    log_top = 7
-    log_h = max(5, h - 11)
-    draw_box(
-        stdscr, log_top, 4, log_h, w - 8, title=tr(lang, "inst_log"),
-        border_attr=curses.color_pair(C_DIM),
-        title_attr=curses.color_pair(C_DIM),
-    )
-    max_rows = max(1, log_h - 2)
-    shown = log_lines[-max_rows:]
-    for i, line in enumerate(shown):
-        attr = curses.color_pair(C_OK) | curses.A_BOLD if line.startswith("[done]") else curses.color_pair(C_NORMAL)
-        safe_addstr(stdscr, log_top + 1 + i, 6, line[: w - 12], attr)
+    # 3. Centered sleek progress bar with subtle active pulse
+    bar_w = min(56, max(20, w - 22))
+    filled = int(bar_w * pct_clamped / 100)
+    rem = bar_w - filled
+    if rem > 0 and pct_clamped < 100:
+        pulse_pos = tick % max(1, min(rem, 8))
+        tail = "░" * pulse_pos + "█" + "░" * (rem - pulse_pos - 1)
+    else:
+        tail = "░" * rem
+    bar_str = f"[{'█' * filled}{tail}] {pct_clamped:3d}%"
+    safe_addstr(stdscr, top_y + 11, max(4, (w - len(bar_str)) // 2), bar_str, curses.color_pair(C_ACCENT) | curses.A_BOLD)
 
+    # 4. Clean 2-column compact 8-stage checklist (4 left, 4 right)
+    grid_y = top_y + 13
+    if grid_y + 4 < h - 2:
+        col_w = min(30, max(22, (w - 14) // 2))
+        total_grid_w = col_w * 2 + 4
+        gx = max(4, (w - total_grid_w) // 2)
+        for i in range(4):
+            for col in range(2):
+                idx = col * 4 + i
+                if idx >= len(stages):
+                    continue
+                _, label = stages[idx]
+                if idx < active_idx:
+                    icon, attr = "[+]", curses.color_pair(C_OK) | curses.A_BOLD
+                elif idx == active_idx:
+                    icon, attr = f"[{spin}]", curses.color_pair(C_ACCENT) | curses.A_BOLD
+                else:
+                    icon, attr = "[ ]", curses.color_pair(C_DIM)
+                px = gx + col * (col_w + 4)
+                safe_addstr(stdscr, grid_y + i, px, f"{icon} {label}"[:col_w], attr)
+
+    # 5. Subtle footer hint
+    hint = "L - показать лог установки" if lang == "ru" else "L - show install log"
     if cfg.demo_mode:
-        safe_addstr(stdscr, h - 3, 5, tr(lang, "inst_abort_hint"), curses.color_pair(C_DIM))
+        hint += "  •  " + tr(lang, "inst_abort_hint")
+    safe_addstr(stdscr, h - 2, max(4, (w - len(hint)) // 2), hint, curses.color_pair(C_DIM))
     stdscr.refresh()
 
 
@@ -1215,23 +1355,37 @@ def run_install_flow(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> None:
             (42,  f"[pacstrap] Installing base, PipeWire, fonts, kernels ({kernels_str})" + (" + i3-larp-config..." if cfg.desktop == "i3" else "...")),
             (54,  "[fstab]    Generating /etc/fstab" + (" + ZRAM..." if cfg.swap_zram else "...")),
             (64,  f"[locale]   Locale {cfg.locale}, keyboard {','.join(cfg.keyboard_layouts)} [{format_toggle_label(cfg.keyboard_toggle, lang)}]..."),
-            (72,  "[audio]    Enabling PipeWire, WirePlumber, Bluetooth" + (", ly@tty2" if cfg.desktop == "i3" else "") + " & network..."),
+            (72,  "[audio]    Enabling PipeWire, WirePlumber, Bluetooth" + (", sddm (Wuthering Waves)" if cfg.desktop == "i3" else "") + " & network..."),
             (80,  f"[users]    Setting root password, sudo user '{cfg.username}' & paru (AUR)..."),
             (88,  gpu_msg),
             (94,  "[limine]   Installing Limine (UEFI/BIOS) + Limine.png + Early KMS + zstd initramfs..."),
             (100, "[done]     Larp Linux installation finished! (DEMO VISUAL)"),
         ]
         log_lines: list[str] = []
+        start_ts = time.monotonic()
+        tick = 0
+        angle = 0.0
+        show_logs = False
         stdscr.nodelay(True)
-        for pct, msg in steps:
-            log_lines.append(msg)
-            for _ in range(6):
-                if stdscr.getch() in (27, ord("q")):
-                    stdscr.nodelay(False)
-                    return
-                _draw_install_progress(stdscr, pct, log_lines, cfg)
-                time.sleep(0.08)
-        stdscr.nodelay(False)
+        try:
+            for pct, msg in steps:
+                log_lines.append(msg)
+                for _ in range(8):
+                    key = stdscr.getch()
+                    if key in (27, ord("q")):
+                        return
+                    if key in (ord("l"), ord("L")):
+                        show_logs = not show_logs
+                    _draw_install_progress(
+                        stdscr, pct, msg, log_lines, cfg,
+                        time.monotonic() - start_ts, tick, angle,
+                        show_logs=show_logs,
+                    )
+                    tick += 1
+                    angle += 0.14
+                    time.sleep(0.08)
+        finally:
+            stdscr.nodelay(False)
         _show_completion_screen(stdscr, cfg)
         return
 
@@ -1256,23 +1410,83 @@ def run_install_flow(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> None:
     if not confirm:
         return
 
-    log_lines = []
-    current_pct = [0]
+    # Silence kernel console logs (e.g. EXT4-fs mount notices) so they never corrupt curses TUI
+    subprocess.run(["dmesg", "-n", "1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    lock = threading.Lock()
+    state = {
+        "pct": 0,
+        "msg": tr(lang, "inst_banner_real"),
+        "logs": [],
+        "done": False,
+        "error": None,
+    }
 
     def on_log(line: str) -> None:
-        log_lines.append(line)
-        _draw_install_progress(stdscr, current_pct[0], log_lines, cfg)
+        with lock:
+            state["logs"].append(line)
+            if len(state["logs"]) > 400:
+                state["logs"] = state["logs"][-300:]
 
     def on_progress(pct: int, msg: str) -> None:
-        current_pct[0] = pct
-        _draw_install_progress(stdscr, pct, log_lines, cfg)
+        with lock:
+            state["pct"] = pct
+            state["msg"] = msg
 
-    installer = LarpInstaller(cfg, log=on_log, progress=on_progress)
+    def _worker() -> None:
+        try:
+            installer = LarpInstaller(cfg, log=on_log, progress=on_progress)
+            installer.run()
+        except Exception as exc:
+            with lock:
+                state["error"] = exc
+        finally:
+            with lock:
+                state["done"] = True
+
+    worker = threading.Thread(target=_worker, daemon=True)
+    worker.start()
+
+    start_ts = time.monotonic()
+    tick = 0
+    angle = 0.0
+    show_logs = False
+    stdscr.nodelay(True)
     try:
-        installer.run()
+        while True:
+            key = stdscr.getch()
+            if key in (ord("l"), ord("L")):
+                show_logs = not show_logs
+            with lock:
+                pct = state["pct"]
+                msg = state["msg"]
+                logs_snap = list(state["logs"])
+                done = state["done"]
+                err = state["error"]
+
+            if tick % 25 == 0:
+                stdscr.touchwin()
+
+            _draw_install_progress(
+                stdscr, pct, msg, logs_snap, cfg,
+                time.monotonic() - start_ts, tick, angle,
+                show_logs=show_logs,
+            )
+
+            if done:
+                break
+
+            tick += 1
+            angle += 0.14
+            time.sleep(0.08)
+    finally:
+        stdscr.nodelay(False)
+        subprocess.run(["dmesg", "-n", "4"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    if err is not None:
+        modal_info(stdscr, tr(lang, "err_inst_title"), [tr(lang, "err_inst_hdr"), "", str(err)], danger=True, lang=lang)
+    else:
         _show_completion_screen(stdscr, cfg)
-    except Exception as exc:
-        modal_info(stdscr, tr(lang, "err_inst_title"), [tr(lang, "err_inst_hdr"), "", str(exc)], danger=True, lang=lang)
 
 
 # ---------------------------------------------------------------------------

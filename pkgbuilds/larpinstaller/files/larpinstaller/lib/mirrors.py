@@ -202,7 +202,7 @@ def configure_mirrors(
     """Update /etc/pacman.d/mirrorlist using reflector for selected Arch countries."""
     if not shutil.which("reflector"):
         if log:
-            log("[mirrors] reflector не найден — используем текущий /etc/pacman.d/mirrorlist")
+            log("[mirrors] reflector не найден - используем текущий /etc/pacman.d/mirrorlist")
         return
 
     cmd = [

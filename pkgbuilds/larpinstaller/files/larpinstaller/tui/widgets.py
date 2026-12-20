@@ -93,16 +93,16 @@ def safe_addstr(win, y: int, x: int, text: str, attr: int = 0) -> None:
 def draw_box(win, y: int, x: int, h: int, w: int, title: str = "", border_attr: int = 0, title_attr: int = 0) -> None:
     if h < 2 or w < 2:
         return
-    safe_addstr(win, y, x, "╭" + "─" * (w - 2) + "╮", border_attr)
+    safe_addstr(win, y, x, "┌" + "─" * (w - 2) + "┐", border_attr)
     for row in range(y + 1, y + h - 1):
         safe_addstr(win, row, x, "│", border_attr)
         safe_addstr(win, row, x + w - 1, "│", border_attr)
-    safe_addstr(win, y + h - 1, x, "╰" + "─" * (w - 2) + "╯", border_attr)
+    safe_addstr(win, y + h - 1, x, "└" + "─" * (w - 2) + "┘", border_attr)
 
     if title and w > 6:
         t = f" {title} "
         if len(t) > w - 4:
-            t = t[: w - 5] + "… "
+            t = t[: w - 5] + "... "
         safe_addstr(win, y, x + 2, t, title_attr)
 
 
@@ -157,8 +157,8 @@ def modal_select_single(stdscr, title: str, options: list, current_value: str, s
             opt = options[i]
             val = opt[0] if isinstance(opt, tuple) else opt
             desc = opt[1] if isinstance(opt, tuple) else ""
-            marker = "●" if val == current_value else "○"
-            line = f" {marker} {val}" + (f"  —  {desc}" if desc else "")
+            marker = "■" if val == current_value else "·"
+            line = f" {marker} {val}" + (f"  -  {desc}" if desc else "")
             line = line[: box_w - 5].ljust(box_w - 5)
 
             if i == idx:
@@ -217,8 +217,8 @@ def modal_select_multi(stdscr, title: str, options: list, selected_list: list[st
             val = opt[0] if isinstance(opt, tuple) else opt
             desc = opt[1] if isinstance(opt, tuple) else ""
             is_sel = val in selected
-            box_char = "[✓]" if is_sel else "[ ]"
-            line = f" {box_char} {val}" + (f"  —  {desc}" if desc else "")
+            box_char = "[+]" if is_sel else "[ ]"
+            line = f" {box_char} {val}" + (f"  -  {desc}" if desc else "")
             line = line[: box_w - 5].ljust(box_w - 5)
 
             if i == idx:
@@ -282,7 +282,7 @@ def modal_searchable_single(stdscr, title: str, items: list[str], current_value:
 
         safe_addstr(
             stdscr, top + 2, left + 2,
-            f" {tr(lang, 'search_lbl')} {query}▏".ljust(box_w - 5)[: box_w - 5],
+            f" {tr(lang, 'search_lbl')} {query}_".ljust(box_w - 5)[: box_w - 5],
             curses.color_pair(C_CYAN) | curses.A_BOLD,
         )
         safe_addstr(stdscr, top + 3, left + 2, "─" * (box_w - 4), curses.color_pair(C_DIM))
@@ -296,7 +296,7 @@ def modal_searchable_single(stdscr, title: str, items: list[str], current_value:
             start = max(0, min(idx - visible // 2, len(filtered) - visible))
             for draw_i, item_i in enumerate(range(start, min(len(filtered), start + visible))):
                 val = filtered[item_i]
-                marker = "●" if val == current_value else "○"
+                marker = "■" if val == current_value else "·"
                 line = f" {marker} {val}"[: box_w - 5].ljust(box_w - 5)
                 if item_i == idx:
                     safe_addstr(stdscr, list_top + draw_i, left + 2, line, curses.color_pair(C_ACCENT_INV) | curses.A_BOLD)
@@ -360,10 +360,10 @@ def modal_searchable_multi(stdscr, title: str, options: list[tuple[str, str]], s
 
         safe_addstr(
             stdscr, top + 2, left + 2,
-            f" {tr(lang, 'search_lbl')} {query}▏".ljust(box_w - 5)[: box_w - 5],
+            f" {tr(lang, 'search_lbl')} {query}_".ljust(box_w - 5)[: box_w - 5],
             curses.color_pair(C_CYAN) | curses.A_BOLD,
         )
-        sel_preview = f" {tr(lang, 'selected_lbl')} " + (", ".join(selected) if selected else "—")
+        sel_preview = f" {tr(lang, 'selected_lbl')} " + (", ".join(selected) if selected else "-")
         safe_addstr(
             stdscr, top + 3, left + 2,
             sel_preview[: box_w - 5],
@@ -381,7 +381,7 @@ def modal_searchable_multi(stdscr, title: str, options: list[tuple[str, str]], s
             for draw_i, item_i in enumerate(range(start, min(len(filtered), start + visible))):
                 name, code = filtered[item_i]
                 is_sel = name in selected
-                box_char = "[✓]" if is_sel else "[ ]"
+                box_char = "[+]" if is_sel else "[ ]"
                 line = f" {box_char} {name:<28} ({code})"[: box_w - 5].ljust(box_w - 5)
 
                 if item_i == idx:

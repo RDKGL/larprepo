@@ -8,12 +8,27 @@ if [[ "$EUID" -eq 0 ]]; then
 fi
 
 REPO_ROOT="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+PROJECT_ROOT="$(dirname "$REPO_ROOT")"
 X86_DIR="$REPO_ROOT/x86_64"
 mkdir -p "$X86_DIR"
 
+# Auto-sync latest larpinstaller & scripts into PKGBUILD files/ before building
+if [[ -d "$PROJECT_ROOT/larpinstaller" && -d "$REPO_ROOT/pkgbuilds/larpinstaller/files" ]]; then
+    rm -rf "$REPO_ROOT/pkgbuilds/larpinstaller/files/larpinstaller"
+    cp -r "$PROJECT_ROOT/larpinstaller" "$REPO_ROOT/pkgbuilds/larpinstaller/files/larpinstaller"
+    find "$REPO_ROOT/pkgbuilds/larpinstaller/files/larpinstaller" -type d -name "__pycache__" -exec rm -rf {} +
+    cp -f "$PROJECT_ROOT/bin/larpinstaller" "$REPO_ROOT/pkgbuilds/larpinstaller/files/bin/larpinstaller"
+    cp -f "$PROJECT_ROOT/bin/larp-live-menu" "$REPO_ROOT/pkgbuilds/larpinstaller/files/bin/larp-live-menu"
+fi
+if [[ -f "$PROJECT_ROOT/bin/larp-gaming" && -d "$REPO_ROOT/pkgbuilds/larp-gaming/files" ]]; then
+    cp -f "$PROJECT_ROOT/bin/larp-gaming" "$REPO_ROOT/pkgbuilds/larp-gaming/files/larp-gaming"
+fi
+
 for pkgdir in "$REPO_ROOT"/pkgbuilds/*; do
     [[ -f "$pkgdir/PKGBUILD" ]] || continue
-    echo "[larprepo] Building $(basename "$pkgdir")..."
+    pkgname="$(basename "$pkgdir")"
+    echo "[larprepo] Building $pkgname..."
+    rm -f "$X86_DIR/${pkgname}"-*.pkg.tar.*
     (
         cd "$pkgdir"
         rm -rf pkg src ./*.pkg.tar.*

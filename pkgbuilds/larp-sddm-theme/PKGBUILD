@@ -1,0 +1,37 @@
+# Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
+pkgname=larp-sddm-theme
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Larp Linux SDDM theme (Wuthering Waves animated Qt6 theme from qylock)"
+arch=('any')
+url="https://github.com/Darkkal44/qylock"
+license=('MIT')
+depends=(
+    'sddm'
+    'qt6-declarative'
+    'qt6-5compat'
+    'qt6-multimedia'
+    'qt6-multimedia-ffmpeg'
+    'qt6-svg'
+)
+install=larp-sddm-theme.install
+
+package() {
+    local src="$startdir/files/wuwa"
+
+    install -dm755 "$pkgdir/usr/share/sddm/themes/wuwa"
+    cp -r "$src"/* "$pkgdir/usr/share/sddm/themes/wuwa/"
+
+    # Install Orbitron font system-wide as well
+    if [[ -f "$src/font/Orbitron-VariableFont_wght.ttf" ]]; then
+        install -Dm644 "$src/font/Orbitron-VariableFont_wght.ttf" \
+            "$pkgdir/usr/share/fonts/TTF/Orbitron-VariableFont_wght.ttf"
+    fi
+
+    # Activate Wuthering Waves theme automatically in SDDM
+    install -dm755 "$pkgdir/etc/sddm.conf.d"
+    cat > "$pkgdir/etc/sddm.conf.d/10-larp-theme.conf" <<'EOF'
+[Theme]
+Current=wuwa
+EOF
+}

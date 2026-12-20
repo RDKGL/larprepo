@@ -87,9 +87,9 @@ def list_partitions(disk: str, demo_mode: bool = False) -> list[tuple[str, str]]
         p2 = partition_path(disk, 2)
         p3 = partition_path(disk, 3)
         return [
-            (p1, "1G — FAT32 / EFI (DEMO)"),
-            (p2, "200G — Linux Root (DEMO)"),
-            (p3, "300G — Linux Data (DEMO)"),
+            (p1, "1G - FAT32 / EFI (DEMO)"),
+            (p2, "200G - Linux Root (DEMO)"),
+            (p3, "300G - Linux Data (DEMO)"),
         ]
 
     try:
@@ -110,7 +110,7 @@ def list_partitions(disk: str, demo_mode: bool = False) -> list[tuple[str, str]]
             size = (child.get("size") or "?").strip()
             fstype = (child.get("fstype") or "unformatted").strip()
             ptype = (child.get("parttypename") or "").strip()
-            desc = f"{size} — {fstype}" + (f" ({ptype})" if ptype else "")
+            desc = f"{size} - {fstype}" + (f" ({ptype})" if ptype else "")
             if p_path:
                 parts.append((p_path, desc))
     return parts
@@ -166,7 +166,7 @@ def partition_and_mount(
     run_cmd(["sgdisk", "--zap-all", disk], log=log)
 
     if uefi:
-        # Part 1: 1GiB EFI System Partition (FAT32) — plenty of space for multiple kernels + Limine.png
+        # Part 1: 1GiB EFI System Partition (FAT32) - plenty of space for multiple kernels + Limine.png
         # Part 2: Remaining space for Root
         run_cmd(["sgdisk", "-n", "1:0:+1G", "-t", "1:ef00", "-c", "1:LARP_EFI", disk], log=log)
         run_cmd(["sgdisk", "-n", "2:0:0", "-t", "2:8300", "-c", "2:LARP_ROOT", disk], log=log)

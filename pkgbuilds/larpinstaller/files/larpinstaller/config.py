@@ -116,7 +116,7 @@ AVAILABLE_KERNELS = [
 
 AVAILABLE_DESKTOPS = [
     ("console", "Console / TTY Only (minimal, no GUI)"),
-    ("i3", "i3wm — Larp Linux Noir (i3-larp-config + ly)"),
+    ("i3", "i3wm - Larp Linux Noir (i3-larp-config + SDDM)"),
 ]
 
 # Complete out-of-the-box console system packages for Larp Linux

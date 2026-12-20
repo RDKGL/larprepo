@@ -291,7 +291,7 @@ def configure_gpu_in_chroot(
     if plan.aur_packages:
         has_paru = run_chroot(target_mount, ["which", "paru"], check=False).returncode == 0
         if not has_paru:
-            _log("[gpu] ВНИМАНИЕ: paru не установлен в chroot — пропуск AUR-драйвера NVIDIA (система загрузится на базовой графике).")
+            _log("[gpu] ВНИМАНИЕ: paru не установлен в chroot - пропуск AUR-драйвера NVIDIA (система загрузится на базовой графике).")
             nvidia_ready = False
         else:
             _log(f"[gpu] Установка драйвера NVIDIA ({plan.nvidia_spec.branch}) через paru: {' '.join(plan.aur_packages)}...")
@@ -334,7 +334,7 @@ def configure_gpu_in_chroot(
 
     # Double-check compiled nvidia.ko actually exists before enabling Early KMS / modeset
     if nvidia_ready and not _nvidia_module_present(target):
-        _log("[gpu] ВНИМАНИЕ: модуль nvidia.ko не найден в /usr/lib/modules — отключаю Early KMS для NVIDIA ради безопасной загрузки.")
+        _log("[gpu] ВНИМАНИЕ: модуль nvidia.ko не найден в /usr/lib/modules - отключаю Early KMS для NVIDIA ради безопасной загрузки.")
         nvidia_ready = False
 
     # 2. Configure NVIDIA modprobe, blacklist fallback driver, pacman hook & sleep services

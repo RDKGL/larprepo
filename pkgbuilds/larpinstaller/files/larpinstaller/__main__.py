@@ -62,7 +62,7 @@ def self_update_if_live() -> None:
             return
 
         if _parse_ver_tuple(remote_ver) > _parse_ver_tuple(__version__):
-            print(f"[larpinstaller] Найдена новая версия {remote_ver} (текущая {__version__}) — обновляюсь...")
+            print(f"[larpinstaller] Найдена новая версия {remote_ver} (текущая {__version__}) - обновляюсь...")
             upd = subprocess.run(
                 ["pacman", "-S", "--noconfirm", "larprepo/larpinstaller"],
                 timeout=30,
@@ -75,7 +75,7 @@ def self_update_if_live() -> None:
         else:
             print(f"[larpinstaller] Установлена актуальная версия ({__version__}).")
     except Exception:
-        # Offline or timeout — continue smoothly with bundled version
+        # Offline or timeout - continue smoothly with bundled version
         return
 
 
@@ -121,6 +121,19 @@ def main() -> None:
 
         if not args.no_self_update:
             self_update_if_live()
+
+    # Load cyr-sun16 on real Linux TTY so Cyrillic + half-blocks (▀▄█) + box-drawing render cleanly
+    if os.environ.get("TERM") == "linux":
+        try:
+            subprocess.run(
+                ["setfont", "cyr-sun16"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=3,
+                check=False,
+            )
+        except Exception:
+            pass
 
     try:
         run_tui(demo_mode=args.demo, demo_nvidia=args.demo_nvidia)

@@ -151,7 +151,7 @@ def install_limine(
             log("[limine] Установка UEFI-загрузчика Limine...")
         efi_src = limine_share / "BOOTX64.EFI"
         if not efi_src.is_file():
-            raise RuntimeError(f"Не найден {efi_src} — проверьте, установлен ли пакет limine")
+            raise RuntimeError(f"Не найден {efi_src} - проверьте, установлен ли пакет limine")
 
         # Install both to /EFI/limine and fallback /EFI/BOOT + limine.conf right next to BOOTX64.EFI
         efi_limine_dir = boot_dir / "EFI" / "limine"
@@ -184,7 +184,7 @@ def install_limine(
             log("[limine] Установка Legacy BIOS-загрузчика Limine...")
         bios_sys = limine_share / "limine-bios.sys"
         if not bios_sys.is_file():
-            raise RuntimeError(f"Не найден {bios_sys} — проверьте, установлен ли пакет limine")
+            raise RuntimeError(f"Не найден {bios_sys} - проверьте, установлен ли пакет limine")
 
         shutil.copy2(bios_sys, limine_dir / "limine-bios.sys")
         shutil.copy2(bios_sys, boot_dir / "limine-bios.sys")
