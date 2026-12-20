@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Locate package root (works both from repo /mnt/hdd/LarpLinux and when installed in ISO)
+SCRIPT_PATH="$(readlink -f "$0")"
+SCRIPT_DIR="$(dirname "$SCRIPT_PATH")"
+ROOT_DIR="$(dirname "$SCRIPT_DIR")"
+
+if [[ -d "$ROOT_DIR/larpinstaller" ]]; then
+    export PYTHONPATH="$ROOT_DIR${PYTHONPATH:+:$PYTHONPATH}"
+elif [[ -d "/usr/lib/larpinstaller" ]]; then
+    export PYTHONPATH="/usr/lib/larpinstaller${PYTHONPATH:+:$PYTHONPATH}"
+fi
+
+exec python3 -m larpinstaller "$@"

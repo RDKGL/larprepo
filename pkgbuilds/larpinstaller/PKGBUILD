@@ -1,0 +1,39 @@
+# Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
+pkgname=larpinstaller
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Larp Linux Step-by-Step TUI Installer (automatic Limine, GPU auto-drivers, Arch mirrors benchmark, Live-ISO menu)"
+arch=('any')
+url="https://github.com/RDKGL/larprepo"
+license=('MIT')
+depends=(
+    'python'
+    'arch-install-scripts'
+    'gptfdisk'
+    'parted'
+    'dosfstools'
+    'util-linux'
+    'pciutils'
+    'reflector'
+    'limine'
+    'efibootmgr'
+)
+
+package() {
+    local f="$startdir/files"
+
+    # Python package under /usr/lib/larpinstaller/larpinstaller
+    install -dm755 "$pkgdir/usr/lib/larpinstaller"
+    cp -r "$f/larpinstaller" "$pkgdir/usr/lib/larpinstaller/larpinstaller"
+    find "$pkgdir/usr/lib/larpinstaller" -type d -name "__pycache__" -exec rm -rf {} +
+
+    # Launchers
+    install -Dm755 "$f/bin/larpinstaller" "$pkgdir/usr/bin/larpinstaller"
+    install -Dm755 "$f/bin/larp-live-menu" "$pkgdir/usr/bin/larp-live-menu"
+
+    # Branding & fastfetch assets used by installer & bootloader
+    install -Dm644 "$f/assets/Limine.png" "$pkgdir/usr/share/larplinux/Limine.png"
+    install -Dm644 "$f/assets/config.jsonc" "$pkgdir/usr/share/larplinux/config.jsonc"
+    install -Dm644 "$f/assets/iconblackbackground.png" "$pkgdir/usr/share/larplinux/iconblackbackground.png"
+    install -Dm644 "$f/assets/iconnobackground.png" "$pkgdir/usr/share/larplinux/iconnobackground.png"
+}
