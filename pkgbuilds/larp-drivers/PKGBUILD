@@ -1,0 +1,26 @@
+# Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
+pkgname=larp-drivers
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Larp Linux automatic GPU driver installer & repair tool (all NVIDIA branches, AMD, Intel, Optimus PRIME)"
+arch=('any')
+url="https://github.com/RDKGL/larprepo"
+license=('MIT')
+depends=(
+    'python'
+    'pciutils'
+    'dkms'
+    'git'
+    'base-devel'
+)
+
+package() {
+    local f="$startdir/files"
+
+    install -Dm755 "$f/bin/larp-drivers" "$pkgdir/usr/bin/larp-drivers"
+    install -dm755 "$pkgdir/usr/lib/larp-drivers/larpinstaller/lib"
+    install -Dm644 "$f/larpinstaller/__init__.py" "$pkgdir/usr/lib/larp-drivers/larpinstaller/__init__.py"
+    install -Dm644 "$f/larpinstaller/lib/__init__.py" "$pkgdir/usr/lib/larp-drivers/larpinstaller/lib/__init__.py"
+    install -Dm644 "$f/larpinstaller/lib/sys_utils.py" "$pkgdir/usr/lib/larp-drivers/larpinstaller/lib/sys_utils.py"
+    install -Dm644 "$f/larpinstaller/lib/gpu.py" "$pkgdir/usr/lib/larp-drivers/larpinstaller/lib/gpu.py"
+}

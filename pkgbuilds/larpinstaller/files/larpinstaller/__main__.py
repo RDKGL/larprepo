@@ -6,9 +6,14 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
+import urllib.request
 
-from . import __version__
+from . import __full_version__, __version__
+from .config import LARPREPO_URL
 from .tui.menu import run_tui
+
+_LARPREPO_DB_PROBE_URL = "https://raw.githubusercontent.com/RDKGL/larprepo/main/x86_64/larprepo.db"
 
 
 def is_live_iso() -> bool:
@@ -16,37 +21,99 @@ def is_live_iso() -> bool:
     return Path("/run/archiso").is_dir()
 
 
-def _parse_ver_tuple(ver_str: str) -> tuple[int, ...]:
-    """Extract numeric version tuple from '1.2.3-1' -> (1, 2, 3)."""
-    base = ver_str.split("-", 1)[0]
-    nums = re.findall(r"\d+", base)
-    return tuple(int(n) for n in nums) if nums else (0,)
+def _ver_is_newer(remote_ver: str, local_ver: str) -> bool:
+    """Compare full Arch Linux versions (including pkgrel, e.g. 1.0.0-2 > 1.0.0-1)."""
+    if remote_ver == local_ver:
+        return False
+    try:
+        out = subprocess.check_output(
+            ["vercmp", remote_ver, local_ver],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=3,
+        ).strip()
+        return int(out) > 0
+    except Exception:
+        def _parts(v: str) -> tuple[int, ...]:
+            return tuple(int(n) for n in re.findall(r"\d+", v)) or (0,)
+        return _parts(remote_ver) > _parts(local_ver)
+
+
+def _has_larprepo_network() -> bool:
+    """Fast HTTPS reachability check to GitHub Raw [larprepo] (never hangs offline)."""
+    try:
+        req = urllib.request.Request(
+            _LARPREPO_DB_PROBE_URL,
+            method="HEAD",
+            headers={"User-Agent": f"larpinstaller/{__full_version__}"},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return 200 <= resp.status < 400
+    except Exception:
+        return False
+
+
+def _write_isolated_larprepo_conf() -> Path:
+    """
+    Create a minimal temporary pacman.conf containing ONLY [larprepo].
+    Syncing only [larprepo] (~2 KB) takes ~1 second and is never stalled by slow Arch mirrors!
+    """
+    conf_path = Path("/tmp/larprepo-selfupdate.conf")
+    conf_path.write_text(
+        "[options]\n"
+        "Architecture = auto\n"
+        "SigLevel = Optional TrustAll\n"
+        "LocalFileSigLevel = Optional\n"
+        "\n"
+        "[larprepo]\n"
+        "SigLevel = Optional TrustAll\n"
+        f"Server = {LARPREPO_URL}\n",
+        encoding="utf-8",
+    )
+    return conf_path
 
 
 def self_update_if_live() -> None:
     """
-    Inside Live-ISO only (as root): check [larprepo] for a newer larpinstaller version.
-    If available, update via pacman and re-exec the new binary automatically.
-    Never blocks if offline or on error.
+    Inside Live-ISO only (as root): check [larprepo] for a newer larpinstaller release
+    (including pkgrel updates like 1.0.0-1 -> 1.0.0-2).
+    Uses an isolated [larprepo]-only pacman config so slow Arch mirrors never block it,
+    and passes --overwrite so untracked airootfs files never cause filesystem conflicts.
     """
     if not is_live_iso() or os.geteuid() != 0:
         return
 
-    print(f"[larpinstaller v{__version__}] Проверка обновлений установщика в [larprepo]...")
+    print("\033[38;2;242;116;136m========================================================\033[0m")
+    print(f"  \033[1mLarp Linux Installer v{__full_version__}\033[0m (Live-ISO)")
+    print("  Проверка обновлений установщика в [larprepo]...")
+    print("\033[38;2;242;116;136m========================================================\033[0m")
+
+    if not _has_larprepo_network():
+        print("[larpinstaller] Нет подключения к [larprepo] — запуск встроенной версии.")
+        time.sleep(0.8)
+        return
+
+    conf_path = _write_isolated_larprepo_conf()
     try:
-        subprocess.run(
-            ["pacman", "-Sy", "--noconfirm"],
+        sync = subprocess.run(
+            ["pacman", "--config", str(conf_path), "-Sy", "--noconfirm"],
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=12,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=15,
             check=False,
         )
+        if sync.returncode != 0:
+            print("[larpinstaller] Не удалось синхронизировать [larprepo] — запуск текущей версии.")
+            time.sleep(0.8)
+            return
+
         proc = subprocess.run(
-            ["pacman", "-Si", "larprepo/larpinstaller"],
+            ["pacman", "--config", str(conf_path), "-Si", "larprepo/larpinstaller"],
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            timeout=5,
+            timeout=8,
             check=False,
         )
         if proc.returncode != 0:
@@ -61,22 +128,51 @@ def self_update_if_live() -> None:
         if not remote_ver:
             return
 
-        if _parse_ver_tuple(remote_ver) > _parse_ver_tuple(__version__):
-            print(f"[larpinstaller] Найдена новая версия {remote_ver} (текущая {__version__}) - обновляюсь...")
+        if _ver_is_newer(remote_ver, __full_version__):
+            print(f"\033[1;32m[larpinstaller] Найдена новая версия: {__full_version__} -> {remote_ver}\033[0m")
+            print("[larpinstaller] Загрузка и установка обновления из [larprepo]...")
             upd = subprocess.run(
-                ["pacman", "-S", "--noconfirm", "larprepo/larpinstaller"],
-                timeout=30,
+                [
+                    "pacman",
+                    "--config", str(conf_path),
+                    "-S", "--noconfirm", "--needed",
+                    "--overwrite", "/usr/lib/larpinstaller/*",
+                    "--overwrite", "/usr/bin/larpinstaller",
+                    "--overwrite", "/usr/bin/larp-live-menu",
+                    "--overwrite", "/usr/share/larplinux/*",
+                    "larprepo/larpinstaller",
+                ],
+                timeout=60,
                 check=False,
             )
             if upd.returncode == 0:
+                # Remove any legacy /usr/local/bin shadow launchers so /usr/bin always wins
+                for shadow in ("/usr/local/bin/larpinstaller", "/usr/local/bin/larp-live-menu"):
+                    p = Path(shadow)
+                    if p.exists() or p.is_symlink():
+                        try:
+                            p.unlink()
+                        except Exception:
+                            pass
+
                 new_bin = "/usr/bin/larpinstaller" if Path("/usr/bin/larpinstaller").is_file() else sys.argv[0]
-                print("[larpinstaller] Обновлено! Перезапуск новой версии...")
+                print(f"\033[1;32m[larpinstaller] Обновлено до {remote_ver}! Перезапуск...\033[0m")
+                time.sleep(0.6)
                 os.execv(new_bin, [new_bin, "--no-self-update", *sys.argv[1:]])
+            else:
+                print("[larpinstaller] Ошибка установки обновления — запуск текущей версии.")
+                time.sleep(1.0)
         else:
-            print(f"[larpinstaller] Установлена актуальная версия ({__version__}).")
-    except Exception:
-        # Offline or timeout - continue smoothly with bundled version
-        return
+            print(f"\033[1;32m[larpinstaller] Установлена актуальная версия ({__full_version__}).\033[0m")
+            time.sleep(0.5)
+    except Exception as exc:
+        print(f"[larpinstaller] Проверка обновлений пропущена ({exc}).")
+        time.sleep(0.6)
+    finally:
+        try:
+            conf_path.unlink(missing_ok=True)
+        except Exception:
+            pass
 
 
 def main() -> None:
@@ -103,7 +199,7 @@ def main() -> None:
     parser.add_argument(
         "--version",
         action="version",
-        version=f"larpinstaller {__version__}",
+        version=f"larpinstaller {__full_version__}",
     )
     args = parser.parse_args()
 

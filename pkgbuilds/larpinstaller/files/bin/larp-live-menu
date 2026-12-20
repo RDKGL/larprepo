@@ -88,13 +88,16 @@ def draw_box(win, y: int, x: int, h: int, w: int, title: str = "", border_attr: 
 
 
 def find_installer_bin() -> str:
+    # Inside Live-ISO, always prefer /usr/bin/larpinstaller (updated by pacman from [larprepo])
+    if Path("/run/archiso").is_dir() and Path("/usr/bin/larpinstaller").is_file():
+        return "/usr/bin/larpinstaller"
     local_bin = Path(__file__).resolve().parent / "larpinstaller"
     if local_bin.is_file():
         return str(local_bin)
     found = shutil.which("larpinstaller")
     if found:
         return found
-    return "/usr/local/bin/larpinstaller"
+    return "/usr/bin/larpinstaller"
 
 
 def select_mode(stdscr, demo_mode: bool) -> str:

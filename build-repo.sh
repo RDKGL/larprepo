@@ -23,6 +23,16 @@ fi
 if [[ -f "$PROJECT_ROOT/bin/larp-gaming" && -d "$REPO_ROOT/pkgbuilds/larp-gaming/files" ]]; then
     cp -f "$PROJECT_ROOT/bin/larp-gaming" "$REPO_ROOT/pkgbuilds/larp-gaming/files/larp-gaming"
 fi
+if [[ -f "$PROJECT_ROOT/bin/larp-drivers" && -d "$REPO_ROOT/pkgbuilds/larp-drivers" ]]; then
+    mkdir -p "$REPO_ROOT/pkgbuilds/larp-drivers/files/bin" \
+             "$REPO_ROOT/pkgbuilds/larp-drivers/files/larpinstaller/lib"
+    chmod +x "$PROJECT_ROOT/bin/larp-drivers"
+    cp -f "$PROJECT_ROOT/bin/larp-drivers" "$REPO_ROOT/pkgbuilds/larp-drivers/files/bin/larp-drivers"
+    cp -f "$PROJECT_ROOT/larpinstaller/__init__.py" "$REPO_ROOT/pkgbuilds/larp-drivers/files/larpinstaller/__init__.py"
+    cp -f "$PROJECT_ROOT/larpinstaller/lib/__init__.py" "$REPO_ROOT/pkgbuilds/larp-drivers/files/larpinstaller/lib/__init__.py"
+    cp -f "$PROJECT_ROOT/larpinstaller/lib/sys_utils.py" "$REPO_ROOT/pkgbuilds/larp-drivers/files/larpinstaller/lib/sys_utils.py"
+    cp -f "$PROJECT_ROOT/larpinstaller/lib/gpu.py" "$REPO_ROOT/pkgbuilds/larp-drivers/files/larpinstaller/lib/gpu.py"
+fi
 
 for pkgdir in "$REPO_ROOT"/pkgbuilds/*; do
     [[ -f "$pkgdir/PKGBUILD" ]] || continue

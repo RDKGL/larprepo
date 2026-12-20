@@ -167,8 +167,8 @@ def classify_nvidia_gpu(gpu_name: str) -> Optional[NvidiaInfo]:
     # 3. Kepler -> 470xx (includes 670MX, 675MX, 680MX, 880M, 870M, 7xxM, etc.)
     if (
         re.search(r"\bGTX\s*(880M|870M|780M?|770M?|765M|760M?|690|680(MX|M)?|675MX|670MX|670(?!M\b)|660M?|650M?|645)\b", u)
-        or re.search(r"\bGT\s*(755M|750M|745M|740M?|735M|730M?|720M?|710M?|645M|640M?|630M?|920M|825M|820M)\b", u)
-        or re.search(r"\b(920M|825M|820M)\b", u)
+        or re.search(r"\bGT\s*(755M|750M|745M|740M?|735M|730M?|720M?|710M?|645M|640M?|630M?|920M|825M)\b", u)
+        or re.search(r"\b(920M|825M)\b", u)
         or re.search(r"\bTITAN\s*(BLACK|Z)?\b", u)
         or re.search(r"\bQUADRO\s*K\d{3,4}M?\b", u)
     ):
@@ -182,11 +182,12 @@ def classify_nvidia_gpu(gpu_name: str) -> Optional[NvidiaInfo]:
             ai_prompt_en="How to install NVIDIA 470xx drivers using paru on Arch Linux",
         )
 
-    # 4. Fermi -> 390xx (includes 675M/670M non-MX, 5xxM, 4xxM, 610M/620M/635M)
+    # 4. Fermi -> 390xx (includes 820M, 675M/670M non-MX, 5xxM, 4xxM, 610M/620M/635M)
     if (
         re.search(r"\bGTX\s*(675M|670M|590|580M?|570M?|560M?|550|485M|480M?|470M?|465|460M?)\b", u)
         or re.search(r"\bGTS\s*450M?\b", u)
-        or re.search(r"\bGT\s*(705M?|635M|625M|620M?|610M?|555M|550M|545|540M|530|525M|520M?|445M|440|435M|430|425M|420|415M)\b", u)
+        or re.search(r"\bGT\s*(820M|705M?|635M|625M|620M?|610M?|555M|550M|545|540M|530|525M|520M?|445M|440|435M|430|425M|420|415M)\b", u)
+        or re.search(r"\b820M\b", u)
         or re.search(r"\bQUADRO\s*(410|600|1000M|2000M?|3000M|4000M?|5000M?|6000)\b", u)
     ):
         return NvidiaInfo(

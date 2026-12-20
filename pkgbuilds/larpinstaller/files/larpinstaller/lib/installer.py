@@ -5,7 +5,7 @@ import re
 import shutil
 from typing import Callable, Optional
 
-from ..config import BASE_PACKAGES, LARPREPO_URL, InstallConfig
+from ..config import BASE_PACKAGES, DESKTOP_BASE_APPS, LARPREPO_URL, InstallConfig
 from .bootloader import install_limine
 from .disk import generate_fstab, mount_manual_partitions, partition_and_mount, unmount_target
 from .gpu import GpuPlan, build_gpu_plan, configure_gpu_in_chroot
@@ -145,8 +145,13 @@ class LarpInstaller:
     ) -> None:
         self.cfg = config
         self.target = target_mount
-        self.log = log or (lambda msg: None)
+        self._user_log = log or (lambda msg: None)
+        self._log_buffer: list[str] = []
         self.progress = progress or (lambda pct, msg: None)
+
+    def log(self, msg: str) -> None:
+        self._log_buffer.append(msg)
+        self._user_log(msg)
 
     def _step(self, pct: int, msg: str) -> None:
         self.progress(pct, msg)
@@ -165,7 +170,13 @@ class LarpInstaller:
         run_cmd(["pacman", "-Sy", "--noconfirm"], log=self.log, check=False)
 
     def _collect_packages(self, ucode: Optional[str], gpu_plan: GpuPlan) -> tuple[list[str], bool]:
-        pkgs = list(BASE_PACKAGES)
+        # Put concrete GPU & Vulkan driver packages FIRST so pacman --noconfirm
+        # never accidentally picks official nvidia-utils (620.xx) as provider #1!
+        pkgs: list[str] = []
+        if gpu_plan.pacman_packages:
+            pkgs.extend(gpu_plan.pacman_packages)
+
+        pkgs.extend(BASE_PACKAGES)
 
         # Selected kernels + headers (needed for DKMS / NVIDIA)
         for k in self.cfg.kernels:
@@ -175,10 +186,6 @@ class LarpInstaller:
         # CPU microcode
         if ucode:
             pkgs.append(ucode)
-
-        # Official GPU packages (AMD / Intel / nvidia-open-dkms / dkms / nvidia-prime)
-        if gpu_plan.pacman_packages:
-            pkgs.extend(gpu_plan.pacman_packages)
 
         # Filesystem tools
         if self.cfg.filesystem == "btrfs":
@@ -205,6 +212,7 @@ class LarpInstaller:
         }
         if self.cfg.desktop in wm_pkg_map:
             pkgs.extend([wm_pkg_map[self.cfg.desktop], "sddm", "larp-sddm-theme"])
+            pkgs.extend(DESKTOP_BASE_APPS)
 
         # Include paru directly via pacman if present in configured repos
         paru_from_repo = False
@@ -333,6 +341,10 @@ class LarpInstaller:
         # Graphical Display Manager (SDDM + Wuthering Waves theme) if a desktop/WM was selected
         if self.cfg.desktop != "console":
             run_chroot(self.target, ["systemctl", "enable", "sddm.service"], log=self.log, check=False)
+            env_file = target / "etc" / "environment"
+            env_txt = env_file.read_text(encoding="utf-8") if env_file.is_file() else ""
+            if "QT_QPA_PLATFORMTHEME" not in env_txt:
+                env_file.write_text(env_txt.rstrip() + "\nQT_QPA_PLATFORMTHEME=qt6ct\n", encoding="utf-8")
 
     def _configure_users(self) -> None:
         target = Path(self.target)
@@ -372,7 +384,7 @@ class LarpInstaller:
 
         # 1. Enable core, extra, multilib + Color + ParallelDownloads on target system
         enable_pacman_repos(target / "etc" / "pacman.conf", local_repo_dir=None)
-        run_chroot(self.target, ["pacman", "-Sy", "--noconfirm"], log=self.log, check=False)
+        run_chroot(self.target, ["pacman", "--disable-sandbox", "-Sy", "--noconfirm"], log=self.log, check=False)
 
         # 2. If paru was not installed from local Live ISO repo, install paru-bin from AUR in chroot
         if not paru_already_installed:
@@ -586,7 +598,13 @@ class LarpInstaller:
             log=self.log,
         )
 
-        self._step(98, "[cleanup]  Syncing disks & unmounting /mnt...")
+        self._step(98, "[cleanup]  Saving install log, syncing disks & unmounting /mnt...")
+        try:
+            log_file = Path(self.target) / "var" / "log" / "larpinstaller.log"
+            log_file.parent.mkdir(parents=True, exist_ok=True)
+            log_file.write_text("\n".join(self._log_buffer) + "\n", encoding="utf-8")
+        except Exception:
+            pass
         run_cmd(["sync"], log=self.log, check=False)
         unmount_target(self.target, log=self.log)
 

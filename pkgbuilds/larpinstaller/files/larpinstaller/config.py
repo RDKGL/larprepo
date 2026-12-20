@@ -150,10 +150,11 @@ BASE_PACKAGES = [
     "bluez",
     "bluez-utils",
     # Base graphics & 32-bit multilib runtime
+    # NOTE: vulkan-icd-loader / lib32-vulkan-icd-loader are added by gpu.py AFTER
+    # the exact concrete vulkan-* driver so pacman --noconfirm never pulls
+    # incompatible nvidia-utils (620.xx) as the alphabetical #1 vulkan-driver provider!
     "mesa",
-    "vulkan-icd-loader",
     "lib32-mesa",
-    "lib32-vulkan-icd-loader",
     "lib32-pipewire",
     # Console & system fonts (Cyrillic + Unicode + Nerd Icons for fastfetch + Emoji)
     "terminus-font",
@@ -172,6 +173,7 @@ BASE_PACKAGES = [
     "btop",
     "larp-gaming",
     "larp-update",
+    "larp-drivers",
     "bash-completion",
     "man-db",
     "curl",
@@ -183,6 +185,19 @@ BASE_PACKAGES = [
     "dosfstools",
     "ntfs-3g",
     "exfatprogs",
+]
+
+# Everyday GUI applications installed automatically for every graphical WM/DE
+DESKTOP_BASE_APPS = [
+    "firefox",
+    "dolphin",
+    "ark",
+    "unrar",
+    "breeze-icons",
+    "kio-extras",
+    "ffmpegthumbs",
+    "qt6ct",
+    "xdg-user-dirs",
 ]
 
 
