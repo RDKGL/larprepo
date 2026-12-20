@@ -1,0 +1,31 @@
+# Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
+pkgname=larp-gaming
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Larp Linux Gaming Meta Setup (CachyOS/Bazzite style), System Health Checker & Daily Tray Update Notifier"
+arch=('any')
+url="https://github.com/RDKGL/larprepo"
+license=('MIT')
+depends=(
+    'bash'
+    'pacman-contrib'
+    'pciutils'
+    'python'
+    'python-gobject'
+    'gtk3'
+    'libnotify'
+)
+install=larp-gaming.install
+
+package() {
+    local f="$startdir/files"
+
+    install -Dm755 "$f/larp-gaming" "$pkgdir/usr/bin/larp-gaming"
+    install -Dm755 "$f/larp-update-check" "$pkgdir/usr/bin/larp-update-check"
+    install -Dm755 "$f/larp-update-tray" "$pkgdir/usr/bin/larp-update-tray"
+
+    install -Dm644 "$f/larp-update-check.service" "$pkgdir/usr/lib/systemd/user/larp-update-check.service"
+    install -Dm644 "$f/larp-update-check.timer" "$pkgdir/usr/lib/systemd/user/larp-update-check.timer"
+    install -Dm644 "$f/larp-update-tray.desktop" "$pkgdir/etc/xdg/autostart/larp-update-tray.desktop"
+    install -Dm644 "$f/larp-update.png" "$pkgdir/usr/share/larplinux/icons/larp-update.png"
+}

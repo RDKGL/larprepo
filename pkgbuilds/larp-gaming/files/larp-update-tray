@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""
+Larp Linux — Lightweight System Tray Update Indicator (larp-update-tray)
+Appears in the system tray (Polybar / i3 / XFCE / KDE) ONLY when updates are pending.
+Uses ~15 MB only while visible; exits automatically once updates are applied (0 MB RAM!).
+"""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "larp-updates"
+COUNT_FILE = CACHE_DIR / "count"
+ICON_FILE = Path("/usr/share/larplinux/icons/larp-update.png")
+
+
+def read_counts() -> tuple[int, int, int]:
+    try:
+        parts = COUNT_FILE.read_text(encoding="utf-8").strip().split()
+        if len(parts) == 3:
+            return int(parts[0]), int(parts[1]), int(parts[2])
+    except Exception:
+        pass
+    return 0, 0, 0
+
+
+def launch_in_terminal(cmd: list[str]) -> None:
+    terminals = [
+        ("kitty", ["kitty", "-e"]),
+        ("alacritty", ["alacritty", "-e"]),
+        ("foot", ["foot"]),
+        ("wezterm", ["wezterm", "start", "--"]),
+        ("xterm", ["xterm", "-e"]),
+    ]
+    for bin_name, prefix in terminals:
+        if shutil.which(bin_name):
+            subprocess.Popen([*prefix, *cmd], start_new_session=True)
+            return
+
+
+def main() -> None:
+    if "--if-pending" in sys.argv:
+        total, _, _ = read_counts()
+        if total <= 0:
+            sys.exit(0)
+
+    if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+        sys.exit(0)
+
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import GLib, Gtk
+    except Exception:
+        sys.exit(0)
+
+    total, pac_cnt, aur_cnt = read_counts()
+    if total <= 0:
+        sys.exit(0)
+
+    tray = Gtk.StatusIcon()
+    if ICON_FILE.is_file():
+        tray.set_from_file(str(ICON_FILE))
+    else:
+        tray.set_from_icon_name("system-software-update")
+
+    def refresh_tooltip() -> bool:
+        t, p, a = read_counts()
+        if t <= 0:
+            Gtk.main_quit()
+            return False
+        tray.set_tooltip_text(
+            f"Larp Linux: доступно {t} обновлений (pacman: {p}, AUR: {a})\n"
+            "ЛКМ — обновить систему  •  ПКМ — меню"
+        )
+        return True
+
+    refresh_tooltip()
+
+    def on_left_click(_icon) -> None:
+        launch_in_terminal(["larp-gaming", "--update"])
+
+    def on_right_click(_icon, button, activate_time) -> None:
+        menu = Gtk.Menu()
+
+        item_upd = Gtk.MenuItem(label="Обновить систему (paru -Syu)")
+        item_upd.connect("activate", lambda *_: launch_in_terminal(["larp-gaming", "--update"]))
+        menu.append(item_upd)
+
+        item_gam = Gtk.MenuItem(label="Открыть Larp Gaming & Проверка")
+        item_gam.connect("activate", lambda *_: launch_in_terminal(["larp-gaming"]))
+        menu.append(item_gam)
+
+        item_chk = Gtk.MenuItem(label="Проверить обновления сейчас")
+        item_chk.connect("activate", lambda *_: subprocess.Popen(["larp-update-check", "--force"], start_new_session=True))
+        menu.append(item_chk)
+
+        menu.append(Gtk.SeparatorMenuItem())
+
+        item_hide = Gtk.MenuItem(label="Скрыть до завтра")
+        item_hide.connect("activate", lambda *_: Gtk.main_quit())
+        menu.append(item_hide)
+
+        menu.show_all()
+        menu.popup(None, None, None, None, button, activate_time)
+
+    tray.connect("activate", on_left_click)
+    tray.connect("popup-menu", on_right_click)
+
+    # Check local cache file every 60s (zero network) to auto-close once user updates
+    GLib.timeout_add_seconds(60, refresh_tooltip)
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

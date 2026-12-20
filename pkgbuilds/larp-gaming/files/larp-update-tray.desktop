@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Larp Linux Update Tray
+Comment=Show tray icon when Larp Linux updates are pending
+Exec=/usr/bin/larp-update-tray --if-pending
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

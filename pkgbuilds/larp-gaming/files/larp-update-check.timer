@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for Larp Linux system updates once per day
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

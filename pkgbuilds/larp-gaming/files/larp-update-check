@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# =============================================================================
+# Larp Linux — Daily Update Checker (larp-update-check)
+# Runs strictly once per day (via systemd user timer + timestamp guard).
+# Spawns larp-update-tray ONLY when system or AUR updates are available!
+# =============================================================================
+
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/larp-updates"
+LAST_CHECK_FILE="$CACHE_DIR/last_check"
+PENDING_FILE="$CACHE_DIR/pending.txt"
+COUNT_FILE="$CACHE_DIR/count"
+ICON_PATH="/usr/share/larplinux/icons/larp-update.png"
+
+FORCE=0
+PRINT_OUT=0
+for arg in "$@"; do
+    case "$arg" in
+        --force) FORCE=1 ;;
+        --print) PRINT_OUT=1 ;;
+    esac
+done
+
+mkdir -p "$CACHE_DIR"
+
+# Enforce once-per-day interval (86400 seconds) unless --force
+now="$(date +%s)"
+if [[ "$FORCE" -eq 0 && -f "$LAST_CHECK_FILE" ]]; then
+    last="$(cat "$LAST_CHECK_FILE" 2>/dev/null || echo 0)"
+    if [[ "$last" =~ ^[0-9]+$ ]] && (( now - last < 82800 )); then
+        exit 0
+    fi
+fi
+
+# Check official Arch updates safely (checkupdates never modifies system DB)
+pac_updates=""
+if command -v checkupdates >/dev/null 2>&1; then
+    pac_updates="$(checkupdates 2>/dev/null || true)"
+fi
+
+# Check AUR updates via paru (if installed)
+aur_updates=""
+if command -v paru >/dev/null 2>&1; then
+    aur_updates="$(paru -Qua 2>/dev/null || true)"
+elif command -v yay >/dev/null 2>&1; then
+    aur_updates="$(yay -Qua 2>/dev/null || true)"
+fi
+
+pac_cnt=0
+[[ -n "$pac_updates" ]] && pac_cnt="$(printf '%s\n' "$pac_updates" | wc -l)"
+aur_cnt=0
+[[ -n "$aur_updates" ]] && aur_cnt="$(printf '%s\n' "$aur_updates" | wc -l)"
+total=$((pac_cnt + aur_cnt))
+
+# Save cache
+echo "$now" > "$LAST_CHECK_FILE"
+echo "$total $pac_cnt $aur_cnt" > "$COUNT_FILE"
+{
+    [[ -n "$pac_updates" ]] && printf '%s\n' "$pac_updates"
+    [[ -n "$aur_updates" ]] && printf '%s\n' "$aur_updates"
+} > "$PENDING_FILE"
+
+if [[ "$PRINT_OUT" -eq 1 ]]; then
+    if [[ "$total" -gt 0 ]]; then
+        echo "  Доступно обновлений: $total (pacman: $pac_cnt, AUR: $aur_cnt)"
+        head -n 15 "$PENDING_FILE" | sed 's/^/    • /'
+        [[ "$total" -gt 15 ]] && echo "    ... и ещё $((total - 15))"
+    else
+        echo "  Система полностью актуальна (обновлений нет)."
+    fi
+fi
+
+if [[ "$total" -gt 0 ]]; then
+    # Send desktop notification (dunst)
+    if [[ -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]] && command -v notify-send >/dev/null 2>&1; then
+        notify_icon=()
+        [[ -f "$ICON_PATH" ]] && notify_icon=(-i "$ICON_PATH")
+        notify-send "${notify_icon[@]}" "Larp Linux — Доступны обновления ($total)" \
+            "Официальные: $pac_cnt  •  AUR: $aur_cnt\nНажмите на иконку в трее или запустите larp-gaming." || true
+    fi
+
+    # Launch tray icon if GUI session active and tray not already running
+    if [[ -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]]; then
+        if ! pgrep -u "$UID" -f "larp-update-tray" >/dev/null 2>&1; then
+            nohup /usr/bin/larp-update-tray >/dev/null 2>&1 </dev/null &
+        fi
+    fi
+else
+    # Zero updates -> ensure tray icon is hidden (0 MB RAM!)
+    pkill -u "$UID" -f "larp-update-tray" 2>/dev/null || true
+fi

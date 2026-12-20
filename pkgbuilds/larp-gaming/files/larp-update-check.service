@@ -1,0 +1,7 @@
+[Unit]
+Description=Larp Linux Daily System & AUR Update Check
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/larp-update-check
