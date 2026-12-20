@@ -1,6 +1,6 @@
 # Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
 pkgname=larpinstaller
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Larp Linux Step-by-Step TUI Installer (automatic Limine, GPU auto-drivers, Arch mirrors benchmark, Live-ISO menu)"
 arch=('any')
