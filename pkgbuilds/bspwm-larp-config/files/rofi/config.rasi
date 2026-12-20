@@ -1,0 +1,143 @@
+/* Larp Linux — Rofi (Dark Noir + Crisp White Edition) */
+
+configuration {
+    modi: "drun,run,window";
+    show-icons: true;
+    icon-theme: "Papirus-Dark";
+    font: "JetBrainsMono Nerd Font 10";
+    drun-display-format: "{name}";
+    display-drun: "Apps";
+    display-run: "Run";
+    display-window: "Win";
+    disable-history: false;
+    hide-scrollbar: true;
+    sidebar-mode: true;
+}
+
+* {
+    bg:        #08080a;
+    bg-alt:    #121216;
+    bg-hover:  #1c1c22;
+    fg:        #dcdce4;
+    fg-dim:    #686876;
+    white:     #ffffff;
+    black:     #08080a;
+    border-c:  #282830;
+
+    background-color: transparent;
+    text-color: @fg;
+    margin: 0;
+    padding: 0;
+    spacing: 0;
+}
+
+window {
+    location: center;
+    anchor: center;
+    width: 520px;
+    background-color: @bg;
+    border: 2px;
+    border-color: @white;
+    border-radius: 10px;
+    padding: 16px;
+}
+
+mainbox {
+    spacing: 12px;
+    children: [ inputbar, listview, mode-switcher ];
+}
+
+inputbar {
+    background-color: @bg-alt;
+    border: 1px;
+    border-color: @border-c;
+    border-radius: 8px;
+    padding: 10px 14px;
+    spacing: 10px;
+    children: [ prompt, entry ];
+}
+
+prompt {
+    text-color: @white;
+    font: "JetBrainsMono Nerd Font Bold 11";
+    str: "❯";
+}
+
+entry {
+    text-color: @white;
+    placeholder: "Поиск приложений...";
+    placeholder-color: @fg-dim;
+    cursor: text;
+}
+
+listview {
+    lines: 7;
+    columns: 1;
+    fixed-height: true;
+    dynamic: true;
+    spacing: 4px;
+    scrollbar: false;
+}
+
+element {
+    padding: 8px 12px;
+    border-radius: 7px;
+    spacing: 12px;
+    orientation: horizontal;
+    background-color: transparent;
+    text-color: @fg;
+}
+
+element normal.normal,
+element alternate.normal,
+element normal.active,
+element alternate.active,
+element normal.urgent,
+element alternate.urgent {
+    background-color: transparent;
+    text-color: @fg;
+}
+
+element selected.normal,
+element selected.active {
+    background-color: @white;
+    text-color: @black;
+}
+
+element selected.urgent {
+    background-color: #e03c4a;
+    text-color: @white;
+}
+
+element-icon {
+    size: 22px;
+    vertical-align: 0.5;
+    background-color: transparent;
+}
+
+element-text {
+    vertical-align: 0.5;
+    background-color: transparent;
+    text-color: inherit;
+}
+
+mode-switcher {
+    spacing: 8px;
+    padding: 4px 0 0 0;
+}
+
+button {
+    padding: 6px 10px;
+    border-radius: 6px;
+    background-color: @bg-alt;
+    border: 1px;
+    border-color: @border-c;
+    text-color: @fg-dim;
+    horizontal-align: 0.5;
+}
+
+button selected {
+    background-color: @white;
+    border-color: @white;
+    text-color: @black;
+}

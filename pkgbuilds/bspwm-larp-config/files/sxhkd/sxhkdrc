@@ -1,0 +1,84 @@
+# Larp Linux — sxhkd Keybindings for bspwm (matching i3-larp-config)
+
+# Terminal & App Launcher
+super + Return
+    kitty
+
+super + d
+    rofi -show drun
+
+# Alt+Tab Window Switcher
+alt + Tab
+    $HOME/.config/larplinux/scripts/alttab-x11.sh
+
+# Power Menu (Win+Shift+X)
+super + shift + x
+    $HOME/.config/larplinux/scripts/powermenu-x11.sh
+
+# Lock Screen (Win+L)
+super + l
+    WALL="$HOME/.config/larplinux/wallpaperi3.png"; [ -f "$WALL" ] || WALL="/usr/share/larplinux/wallpapers/wallpaperi3.png"; i3lock -f -t -i "$WALL"
+
+# Close window / Reload sxhkd / Restart bspwm
+super + q
+    bspc node -c
+
+super + shift + c
+    pkill -USR1 -x sxhkd
+
+super + shift + r
+    bspc wm -r
+
+# Focus / Move windows (arrows + j/k/l/semicolon like i3)
+super + {Left,Down,Up,Right}
+    bspc node -f {west,south,north,east}
+
+super + shift + {Left,Down,Up,Right}
+    bspc node -s {west,south,north,east}
+
+# Fullscreen / Floating / Monocle
+super + f
+    bspc node -t ~fullscreen
+
+super + shift + space
+    bspc node -t ~floating
+
+super + w
+    bspc desktop -l next
+
+# Workspaces 1..10
+super + {1-9,0}
+    bspc desktop -f '^{1-9,10}'
+
+super + shift + {1-9,0}
+    bspc node -d '^{1-9,10}' --follow
+
+# Resize windows
+super + alt + {Left,Down,Up,Right}
+    bspc node -z {left -20 0,bottom 0 20,top 0 -20,right 20 0}
+
+# Screenshots (maim -> clipboard)
+Print
+    maim | xclip -selection clipboard -t image/png
+
+super + shift + s
+    maim -s | xclip -selection clipboard -t image/png
+
+# Volume & Brightness
+XF86AudioRaiseVolume
+    pactl set-sink-volume @DEFAULT_SINK@ +10%
+
+XF86AudioLowerVolume
+    pactl set-sink-volume @DEFAULT_SINK@ -10%
+
+XF86AudioMute
+    pactl set-sink-mute @DEFAULT_SINK@ toggle
+
+XF86AudioMicMute
+    pactl set-source-mute @DEFAULT_SOURCE@ toggle
+
+XF86MonBrightnessUp
+    brightnessctl set +5%
+
+XF86MonBrightnessDown
+    brightnessctl set 5%-

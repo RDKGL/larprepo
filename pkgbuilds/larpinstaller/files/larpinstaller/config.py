@@ -117,7 +117,11 @@ AVAILABLE_KERNELS = [
 AVAILABLE_DESKTOPS = [
     ("console", "Console / TTY Only (minimal, no GUI)"),
     ("i3", "i3wm (X11) - Larp Linux Noir (i3-larp-config + SDDM)"),
+    ("bspwm", "bspwm (X11) - Larp Linux Noir (bspwm-larp-config + SDDM)"),
+    ("awesome", "AwesomeWM (X11) - Larp Linux Noir (awesome-larp-config + SDDM)"),
     ("hyprland", "Hyprland (Wayland) - Larp Linux Noir (hyprland-larp-config + SDDM)"),
+    ("sway", "Sway (Wayland) - Larp Linux Noir (sway-larp-config + SDDM)"),
+    ("niri", "Niri (Wayland) - Larp Linux Noir (niri-larp-config + SDDM)"),
 ]
 
 # Complete out-of-the-box console system packages for Larp Linux

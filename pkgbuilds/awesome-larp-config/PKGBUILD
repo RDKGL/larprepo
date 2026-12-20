@@ -1,0 +1,53 @@
+# Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
+pkgname=awesome-larp-config
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Larp Linux Dark Noir AwesomeWM X11 config (rc.lua, rofi, picom, kitty, feh, i3lock, fastfetch)"
+arch=('any')
+url="https://github.com/RDKGL/larprepo"
+license=('MIT')
+depends=(
+    'awesome'
+    'rofi'
+    'picom'
+    'feh'
+    'i3lock'
+    'kitty'
+    'maim'
+    'xclip'
+    'xss-lock'
+    'polkit-gnome'
+    'gnome-keyring'
+    'network-manager-applet'
+    'brightnessctl'
+    'xorg-server'
+    'xorg-xinit'
+    'xorg-xrandr'
+    'ttf-jetbrains-mono-nerd'
+    'noto-fonts'
+    'papirus-icon-theme'
+    'fastfetch'
+)
+install=awesome-larp-config.install
+
+package() {
+    local f="$startdir/files"
+    local tpl="$pkgdir/usr/share/larplinux/awesome-larp-config"
+    local skel="$pkgdir/etc/skel/.config"
+
+    install -dm755 "$tpl" "$skel"
+    for d in awesome rofi picom larplinux kitty fastfetch; do
+        if [[ -d "$f/$d" ]]; then
+            cp -r "$f/$d" "$tpl/$d"
+        fi
+    done
+
+    # Only WM-specific dirs directly in /etc/skel (zero file conflicts across all Larp WM packages!)
+    for d in awesome; do
+        if [[ -d "$f/$d" ]]; then
+            cp -r "$f/$d" "$skel/$d"
+        fi
+    done
+
+    install -Dm755 "$f/larp-apply-awesome" "$pkgdir/usr/bin/larp-apply-awesome"
+}

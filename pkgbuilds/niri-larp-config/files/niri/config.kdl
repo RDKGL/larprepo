@@ -1,0 +1,108 @@
+// Larp Linux — Niri Configuration (Dark Noir + Crisp White Border)
+
+input {
+    keyboard {
+        xkb {
+            layout "us,ru"
+            options "grp:alt_shift_toggle"
+        }
+    }
+    touchpad {
+        tap
+    }
+    focus-follows-mouse max-scroll-amount="0%"
+}
+
+layout {
+    gaps 8
+    center-focused-column "never"
+
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+    default-column-width { proportion 0.5; }
+
+    focus-ring {
+        width 2
+        active-color "#ffffff"
+        inactive-color "#1e1e24"
+    }
+
+    border {
+        off
+    }
+}
+
+prefer-no-csd
+
+spawn-at-startup "waybar"
+spawn-at-startup "mako"
+spawn-at-startup "sh" "-c" "swaybg -i \"$HOME/.config/larplinux/wallpaperi3.png\" -m fill"
+spawn-at-startup "nm-applet" "--indicator"
+spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
+
+binds {
+    // Terminal, Kill & App Launcher
+    Mod+Return { spawn "kitty"; }
+    Mod+Q { close-window; }
+    Mod+D { spawn "fuzzel"; }
+
+    // Alt+Tab Window Switcher
+    Alt+Tab { spawn "sh" "-c" "$HOME/.config/larplinux/scripts/alttab-wl.sh"; }
+
+    // Power Menu (Win+Shift+X) & Lock Screen (Win+L)
+    Mod+Shift+X { spawn "sh" "-c" "$HOME/.config/larplinux/scripts/powermenu-wl.sh"; }
+    Mod+L { spawn "sh" "-c" "swaylock -f -i \"$HOME/.config/larplinux/wallpaperi3.png\" -s fill"; }
+
+    // Focus windows / columns
+    Mod+Left  { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up    { focus-window-up; }
+    Mod+Down  { focus-window-down; }
+
+    // Move windows / columns
+    Mod+Shift+Left  { move-column-left; }
+    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Up    { move-window-up; }
+    Mod+Shift+Down  { move-window-down; }
+
+    // Fullscreen, Column Width & Floating
+    Mod+F { fullscreen-window; }
+    Mod+R { switch-preset-column-width; }
+    Mod+Shift+Space { toggle-window-floating; }
+
+    // Workspaces 1..9
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Shift+5 { move-column-to-workspace 5; }
+    Mod+Shift+6 { move-column-to-workspace 6; }
+    Mod+Shift+7 { move-column-to-workspace 7; }
+    Mod+Shift+8 { move-column-to-workspace 8; }
+    Mod+Shift+9 { move-column-to-workspace 9; }
+
+    // Screenshots
+    Print { screenshot-screen; }
+    Mod+Shift+S { screenshot; }
+
+    // Audio & Brightness
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "pactl" "set-sink-volume" "@DEFAULT_SINK@" "+10%"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "pactl" "set-sink-volume" "@DEFAULT_SINK@" "-10%"; }
+    XF86AudioMute        allow-when-locked=true { spawn "pactl" "set-sink-mute" "@DEFAULT_SINK@" "toggle"; }
+    XF86AudioMicMute     allow-when-locked=true { spawn "pactl" "set-source-mute" "@DEFAULT_SOURCE@" "toggle"; }
+    XF86MonBrightnessUp  allow-when-locked=true { spawn "brightnessctl" "set" "+5%"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "set" "5%-"; }
+}

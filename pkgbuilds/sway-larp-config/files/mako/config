@@ -1,0 +1,15 @@
+# Larp Linux Dark Noir Mako Notification Theme
+font=JetBrainsMono Nerd Font 10
+background-color=#0a0a0cee
+text-color=#ffffff
+border-color=#ffffff
+border-size=2
+border-radius=0
+padding=10
+margin=12
+default-timeout=4000
+max-visible=4
+
+[urgency=high]
+border-color=#e03c4a
+default-timeout=0

@@ -1,0 +1,115 @@
+# Larp Linux — Sway Configuration (Dark Noir + Crisp White Border)
+# 1:1 Wayland counterpart to i3-larp-config
+
+font pango:JetBrainsMono Nerd Font 9
+
+set $mod Mod4
+set $scripts $HOME/.config/larplinux/scripts
+set $wall $HOME/.config/larplinux/wallpaperi3.png
+
+# Keyboard layout (us,ru with Alt+Shift)
+input type:keyboard {
+    xkb_layout "us,ru"
+    xkb_options "grp:alt_shift_toggle"
+}
+
+input type:touchpad {
+    tap enabled
+    natural_scroll disabled
+}
+
+# Wallpaper (same wallpaperi3.png!)
+output * bg $wall fill
+
+# Autostart
+exec waybar
+exec mako
+exec nm-applet --indicator
+exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+
+# Audio & Brightness
+bindsym XF86AudioRaiseVolume exec pactl set-sink-volume @DEFAULT_SINK@ +10%
+bindsym XF86AudioLowerVolume exec pactl set-sink-volume @DEFAULT_SINK@ -10%
+bindsym XF86AudioMute exec pactl set-sink-mute @DEFAULT_SINK@ toggle
+bindsym XF86AudioMicMute exec pactl set-source-mute @DEFAULT_SOURCE@ toggle
+bindsym XF86MonBrightnessUp exec brightnessctl set +5%
+bindsym XF86MonBrightnessDown exec brightnessctl set 5%-
+
+floating_modifier $mod normal
+
+# Terminal, Kill & App Launcher
+bindsym $mod+Return exec kitty
+bindsym $mod+q kill
+bindsym $mod+d exec fuzzel
+
+# Alt+Tab Window Switcher
+bindsym Mod1+Tab exec $scripts/alttab-wl.sh
+
+# Power Menu (Win+Shift+X) & Lock Screen (Win+L)
+bindsym $mod+Shift+x exec $scripts/powermenu-wl.sh
+bindsym $mod+l exec swaylock -f -i $wall -s fill
+
+# Focus windows
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+
+# Move windows
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+
+# Splits & layouts
+bindsym $mod+h splith
+bindsym $mod+v splitv
+bindsym $mod+f fullscreen toggle
+bindsym $mod+s layout stacking
+bindsym $mod+w layout tabbed
+bindsym $mod+e layout toggle split
+bindsym $mod+Shift+space floating toggle
+bindsym $mod+space focus mode_toggle
+
+# Workspaces 1..10
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+5 workspace number 5
+bindsym $mod+6 workspace number 6
+bindsym $mod+7 workspace number 7
+bindsym $mod+8 workspace number 8
+bindsym $mod+9 workspace number 9
+bindsym $mod+0 workspace number 10
+
+bindsym $mod+Shift+1 move container to workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4
+bindsym $mod+Shift+5 move container to workspace number 5
+bindsym $mod+Shift+6 move container to workspace number 6
+bindsym $mod+Shift+7 move container to workspace number 7
+bindsym $mod+Shift+8 move container to workspace number 8
+bindsym $mod+Shift+9 move container to workspace number 9
+bindsym $mod+Shift+0 move container to workspace number 10
+
+# Reload
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+r reload
+
+# Screenshots (grim + slurp -> wl-copy)
+bindsym Print exec sh -c 'grim - | wl-copy'
+bindsym $mod+Shift+s exec sh -c 'grim -g "$(slurp)" - | wl-copy'
+
+# Dark Noir + 2px Crisp White Border
+default_border pixel 2
+default_floating_border pixel 2
+gaps inner 8
+gaps outer 4
+
+# class                 border   backgr.  text     indicator child_border
+client.focused          #ffffff  #0d0d10  #ffffff  #ffffff   #ffffff
+client.focused_inactive #3a3a44  #0a0a0c  #a0a0ab  #3a3a44   #3a3a44
+client.unfocused        #1e1e24  #08080a  #6a6a75  #1e1e24   #1e1e24
+client.urgent           #e03c4a  #1a0a0c  #ffffff  #e03c4a   #e03c4a

@@ -195,10 +195,16 @@ class LarpInstaller:
             pkgs.append("iwd")
 
         # Selected Desktop Environment / Window Manager from [larprepo]
-        if self.cfg.desktop == "i3":
-            pkgs.extend(["i3-larp-config", "sddm", "larp-sddm-theme"])
-        elif self.cfg.desktop == "hyprland":
-            pkgs.extend(["hyprland-larp-config", "sddm", "larp-sddm-theme"])
+        wm_pkg_map = {
+            "i3": "i3-larp-config",
+            "bspwm": "bspwm-larp-config",
+            "awesome": "awesome-larp-config",
+            "hyprland": "hyprland-larp-config",
+            "sway": "sway-larp-config",
+            "niri": "niri-larp-config",
+        }
+        if self.cfg.desktop in wm_pkg_map:
+            pkgs.extend([wm_pkg_map[self.cfg.desktop], "sddm", "larp-sddm-theme"])
 
         # Include paru directly via pacman if present in configured repos
         paru_from_repo = False
@@ -325,7 +331,7 @@ class LarpInstaller:
         )
 
         # Graphical Display Manager (SDDM + Wuthering Waves theme) if a desktop/WM was selected
-        if self.cfg.desktop in ("i3", "hyprland"):
+        if self.cfg.desktop != "console":
             run_chroot(self.target, ["systemctl", "enable", "sddm.service"], log=self.log, check=False)
 
     def _configure_users(self) -> None:

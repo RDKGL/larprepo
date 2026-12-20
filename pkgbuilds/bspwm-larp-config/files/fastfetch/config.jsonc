@@ -1,0 +1,74 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fastfetch-cli/fastfetch/dev/doc/json_schema.json",
+  "logo": {
+    "type": "data",
+    "source": "\n\n\n\n$1███        ██████    ███████▄   ███████▄   ███\n███       ███▀▀███   ███  ▀███  ███  ▀███  ███\n███      ███▀  ▀███  ███   ███  ███   ███  ███\n███      ███    ███  ███████▀   ███████▀   ███\n███      ██████████  ███▀███▄   ███        ▀▀▀\n███      ███    ███  ███  ▀███  ███        ▄▄▄\n███████  ███    ███  ███   ███  ███        ███",
+    "color": {
+      "1": "red"
+    },
+    "padding": {
+      "left": 2,
+      "right": 4
+    }
+  },
+  "display": {
+    "separator": " ● ",
+    "color": {
+      "keys": "magenta",
+      "title": "cyan"
+    }
+  },
+  "modules": [
+    "title",
+    "separator",
+    {
+      "type": "os",
+      "key": "OS"
+    },
+    {
+      "type": "kernel",
+      "key": " Kernel"
+    },
+    {
+      "type": "uptime",
+      "key": " Uptime"
+    },
+    {
+      "type": "packages",
+      "key": "󰏖 Packages"
+    },
+    {
+      "type": "shell",
+      "key": " Shell"
+    },
+    {
+      "type": "wm",
+      "key": " WM"
+    },
+    {
+      "type": "terminal",
+      "key": " Terminal"
+    },
+    {
+      "type": "cpu",
+      "key": " CPU"
+    },
+    {
+      "type": "gpu",
+      "key": "󰢮 GPU"
+    },
+    {
+      "type": "memory",
+      "key": " Memory"
+    },
+    {
+      "type": "disk",
+      "key": " Disk"
+    },
+    "break",
+    {
+      "type": "colors",
+      "symbol": "circle"
+    }
+  ]
+}

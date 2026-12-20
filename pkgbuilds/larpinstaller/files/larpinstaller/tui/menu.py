@@ -1002,11 +1002,15 @@ def step_summary_and_confirm(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> t
         if len(cfg.keyboard_layouts) > 1 and cfg.keyboard_toggle:
             kbd_str += f" ({format_toggle_label(cfg.keyboard_toggle, lang)})"
 
-        desktop_s = (
-            tr(lang, "s_desktop_i3") if cfg.desktop == "i3"
-            else "Hyprland (Wayland) • hyprland-larp-config + SDDM" if cfg.desktop == "hyprland"
-            else tr(lang, "s_profile_val")
-        )
+        wm_labels = {
+            "i3": tr(lang, "s_desktop_i3"),
+            "bspwm": "bspwm (X11) • bspwm-larp-config + SDDM",
+            "awesome": "AwesomeWM (X11) • awesome-larp-config + SDDM",
+            "hyprland": "Hyprland (Wayland) • hyprland-larp-config + SDDM",
+            "sway": "Sway (Wayland) • sway-larp-config + SDDM",
+            "niri": "Niri (Wayland) • niri-larp-config + SDDM",
+        }
+        desktop_s = wm_labels.get(cfg.desktop, tr(lang, "s_profile_val"))
         gpu_s = gpu_plan.summary(lang) if cfg.gpu_drivers == "auto" else tr(lang, "s_gpu_skip")
         disk_s = (
             f"{cfg.disk} (manual: {cfg.manual_boot_part}/{cfg.manual_root_part}, {cfg.filesystem})"
@@ -1356,10 +1360,10 @@ def run_install_flow(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> None:
             (8,   f"[mirrors]  reflector: Arch mirrors ({mirrors_str}) + core/extra/multilib/larprepo..."),
             (18,  disk_msg),
             (28,  "[disk]     Mounting partitions to /mnt (DEMO)..."),
-            (42,  f"[pacstrap] Installing base, PipeWire, fonts, kernels ({kernels_str})" + (f" + {cfg.desktop}-larp-config..." if cfg.desktop in ("i3", "hyprland") else "...")),
+            (42,  f"[pacstrap] Installing base, PipeWire, fonts, kernels ({kernels_str})" + (f" + {cfg.desktop}-larp-config..." if cfg.desktop != "console" else "...")),
             (54,  "[fstab]    Generating /etc/fstab" + (" + ZRAM..." if cfg.swap_zram else "...")),
             (64,  f"[locale]   Locale {cfg.locale}, keyboard {','.join(cfg.keyboard_layouts)} [{format_toggle_label(cfg.keyboard_toggle, lang)}]..."),
-            (72,  "[audio]    Enabling PipeWire, WirePlumber, Bluetooth" + (", sddm (Wuthering Waves)" if cfg.desktop in ("i3", "hyprland") else "") + " & network..."),
+            (72,  "[audio]    Enabling PipeWire, WirePlumber, Bluetooth" + (", sddm (Wuthering Waves)" if cfg.desktop != "console" else "") + " & network..."),
             (80,  f"[users]    Setting root password, sudo user '{cfg.username}' & paru (AUR)..."),
             (88,  gpu_msg),
             (94,  "[limine]   Installing Limine (UEFI/BIOS) + Limine.png + Early KMS + zstd initramfs..."),
