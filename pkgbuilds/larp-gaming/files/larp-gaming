@@ -2,7 +2,9 @@
 set -euo pipefail
 
 # =============================================================================
-# Larp Linux — Gaming Setup, System Health Checker & Updater (larp-gaming)
+# Larp Linux — One-Shot Gaming Setup Script (CachyOS / Bazzite style)
+# Installs Steam, GameMode, Gamescope, MangoHud, GOverlay, vkBasalt,
+# Wine-Staging, Lutris, Heroic, ProtonUp-Qt, 32-bit libs, Vulkan & gaming tweaks.
 # =============================================================================
 
 PINK='\033[38;2;242;116;136m'
@@ -26,8 +28,6 @@ elif command -v yay >/dev/null 2>&1; then
     AUR_HELPER="yay"
 fi
 
-CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/larp-updates"
-
 OPT_LIBS=1
 OPT_STEAM=1
 OPT_HUD=1
@@ -37,13 +37,39 @@ OPT_TWEAKS=1
 banner() {
     clear
     echo -e "${PINK}${BOLD}"
-    echo "  █   ▄▀█ █▀█ █▀█   █   █ █▄ █ █ █ ▀▄▀   GAMING & SYSTEM CHECK"
+    echo "  █   ▄▀█ █▀█ █▀█   █   █ █▄ █ █ █ ▀▄▀   GAMING SETUP"
     echo "  █▄▄ █▀█ █▀▄ █▀▀   █▄▄ █ █ ▀█ █▄█ █ █   (CachyOS / Bazzite style)"
     echo -e "${NC}"
 }
 
 flag_icon() {
     if [[ "$1" -eq 1 ]]; then echo -e "${GREEN}[✓]${NC}"; else echo -e "${DIM}[ ]${NC}"; fi
+}
+
+interactive_menu() {
+    while true; do
+        banner
+        echo -e "  Выберите игровые компоненты (введите номер чтобы переключить):\n"
+        echo -e "  ${BOLD}1)${NC} $(flag_icon $OPT_LIBS) Игровые библиотеки + Wine-Staging + Vulkan + 32-bit (multilib)"
+        echo -e "  ${BOLD}2)${NC} $(flag_icon $OPT_STEAM) Steam + GameMode (gamemoderun) + Gamescope (как в SteamOS/Bazzite)"
+        echo -e "  ${BOLD}3)${NC} $(flag_icon $OPT_HUD) MangoHud (32+64 bit) + GOverlay + vkBasalt"
+        echo -e "  ${BOLD}4)${NC} $(flag_icon $OPT_LAUNCHERS) Lutris + Heroic Games Launcher + ProtonUp-Qt + Protontricks"
+        echo -e "  ${BOLD}5)${NC} $(flag_icon $OPT_TWEAKS) Игровые твики ядра (vm.max_map_count, esync/fsync, конфиг MangoHud)"
+        echo ""
+        echo -e "  ${GREEN}${BOLD}Enter / S)${NC} Установить выбранное"
+        echo -e "  ${DIM}Q)${NC} Выход"
+        echo ""
+        read -rp "  Выбор > " choice
+        case "${choice,,}" in
+            1) OPT_LIBS=$((1 - OPT_LIBS)) ;;
+            2) OPT_STEAM=$((1 - OPT_STEAM)) ;;
+            3) OPT_HUD=$((1 - OPT_HUD)) ;;
+            4) OPT_LAUNCHERS=$((1 - OPT_LAUNCHERS)) ;;
+            5) OPT_TWEAKS=$((1 - OPT_TWEAKS)) ;;
+            ""|"s"|"start"|"y") return 0 ;;
+            "q"|"quit"|"exit") echo "Отменено."; exit 0 ;;
+        esac
+    done
 }
 
 ensure_multilib() {
@@ -94,7 +120,7 @@ detect_gpu_vulkan_pkgs() {
         vk_pkgs+=(mesa lib32-mesa vulkan-intel lib32-vulkan-intel intel-media-driver libva-intel-driver lib32-libva-intel-driver)
     fi
     if echo "$gpus" | grep -qi 'nvidia'; then
-        echo -e "${YELLOW}Обнаружена NVIDIA:${NC} проверь наличие lib32-nvidia-utils (или lib32-nvidia-580xx/470xx/390xx-utils)."
+        echo -e "${YELLOW}Обнаружена NVIDIA:${NC} убедитесь, что установлен lib32-nvidia-utils (или lib32-nvidia-580xx/470xx/390xx-utils)."
     fi
 
     if [[ ${#vk_pkgs[@]} -gt 0 ]]; then
@@ -174,191 +200,31 @@ ram
 vram
 toggle_hud=Shift_R+F12
 EOF
+        echo -e "${GREEN}Создан конфиг ~/.config/MangoHud/MangoHud.conf (вкл/выкл: Right Shift + F12)${NC}"
     fi
 }
 
-run_system_check() {
+main() {
+    if [[ "${1:-}" != "--all" && "${1:-}" != "-y" ]]; then
+        interactive_menu
+    fi
+
     banner
-    echo -e "  ${CYAN}${BOLD}Проверка состояния системы Larp Linux:${NC}\n"
+    echo -e "${BOLD}Запускаю установку игрового набора Larp Linux...${NC}"
+    ensure_multilib
 
-    # 1. Kernel & OS
-    echo -e "  ${GREEN}✓${NC} Ядро      : $(uname -r)"
+    [[ "$OPT_LIBS" -eq 1 ]] && install_gaming_libs
+    [[ "$OPT_STEAM" -eq 1 ]] && install_steam_stack
+    [[ "$OPT_HUD" -eq 1 ]] && install_hud_stack
+    [[ "$OPT_LAUNCHERS" -eq 1 ]] && install_extra_launchers
+    [[ "$OPT_TWEAKS" -eq 1 ]] && apply_gaming_tweaks
 
-    # 2. Repos
-    local repos=""
-    for r in core extra multilib larprepo; do
-        if grep -qE "^\[$r\]" /etc/pacman.conf; then
-            repos+="$r "
-        fi
-    done
-    echo -e "  ${GREEN}✓${NC} Репо      : ${repos:-нет}"
-
-    # 3. AUR helper
-    if [[ -n "$AUR_HELPER" ]]; then
-        echo -e "  ${GREEN}✓${NC} AUR       : $AUR_HELPER установлен"
-    else
-        echo -e "  ${YELLOW}!${NC} AUR       : paru не найден"
-    fi
-
-    # 4. GPU & Vulkan
-    local gpus
-    gpus="$(lspci 2>/dev/null | grep -iE 'vga|3d|display' | sed 's/.*: //' | paste -sd ' + ' -)"
-    echo -e "  ${GREEN}✓${NC} GPU       : ${gpus:-не определено}"
-    if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
-        local nv_ver
-        nv_ver="$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -n1)"
-        echo -e "  ${GREEN}✓${NC} NVIDIA    : драйвер активен (${nv_ver})"
-    fi
-    if command -v vulkaninfo >/dev/null 2>&1; then
-        local vk_devs
-        vk_devs="$(vulkaninfo --summary 2>/dev/null | grep 'deviceName' | sed 's/.*= //' | paste -sd ', ' - || true)"
-        echo -e "  ${GREEN}✓${NC} Vulkan    : ${vk_devs:-не обнаружен}"
-    fi
-
-    # 5. Audio (PipeWire)
-    if pgrep -x pipewire >/dev/null 2>&1; then
-        echo -e "  ${GREEN}✓${NC} Звук      : PipeWire работает"
-    else
-        echo -e "  ${YELLOW}!${NC} Звук      : PipeWire не запущен"
-    fi
-
-    # 6. ZRAM & Gaming sysctl
-    if swapon --show 2>/dev/null | grep -q zram; then
-        echo -e "  ${GREEN}✓${NC} ZRAM      : активен"
-    else
-        echo -e "  ${DIM}•${NC} ZRAM      : не активен"
-    fi
-    local map_cnt
-    map_cnt="$(sysctl -n vm.max_map_count 2>/dev/null || echo 0)"
-    if [[ "$map_cnt" -ge 1048576 ]]; then
-        echo -e "  ${GREEN}✓${NC} Gaming VM : vm.max_map_count = $map_cnt"
-    else
-        echo -e "  ${YELLOW}!${NC} Gaming VM : vm.max_map_count = $map_cnt (рекомендуется игровой твик)"
-    fi
-
-    # 7. Daily timer status
-    if [[ -d /run/systemd/system ]] && systemctl --user is-enabled larp-update-check.timer >/dev/null 2>&1; then
-        echo -e "  ${GREEN}✓${NC} Обновления: ежедневная проверка (раз в день) включена"
-    else
-        echo -e "  ${DIM}•${NC} Обновления: таймер не активен (включи: systemctl --user enable --now larp-update-check.timer)"
-    fi
-
-    # 8. Live update check
-    echo -e "\n  ${CYAN}Проверка доступных обновлений (pacman + AUR)...${NC}"
-    if command -v larp-update-check >/dev/null 2>&1; then
-        larp-update-check --force --print || true
-    else
-        local pac_cnt=0
-        if command -v checkupdates >/dev/null 2>&1; then
-            pac_cnt="$(checkupdates 2>/dev/null | wc -l || echo 0)"
-        fi
-        echo -e "  Официальные обновления pacman: ${BOLD}$pac_cnt${NC}"
-    fi
     echo ""
+    echo -e "${GREEN}${BOLD}✔ Игровой набор Larp Linux установлен!${NC}"
+    echo -e "  • Параметры запуска Steam: ${CYAN}gamemoderun mangohud %command%${NC}"
+    echo -e "  • С Gamescope (SteamOS/Bazzite): ${CYAN}gamescope -W 1920 -H 1080 -f -- gamemoderun mangohud %command%${NC}"
+    echo -e "  • Настройка HUD: ${BOLD}goverlay${NC}  |  GE-Proton: ${BOLD}protonup-qt${NC}"
+    echo -e "  • Перезагрузитесь, чтобы применились лимиты esync/fsync и группа gamemode.\n"
 }
 
-run_system_update() {
-    banner
-    echo -e "  ${CYAN}${BOLD}Обновление системы Larp Linux...${NC}\n"
-
-    if [[ -f "$CACHE_DIR/pending.txt" && -s "$CACHE_DIR/pending.txt" ]]; then
-        echo -e "  ${DIM}Доступные обновления:${NC}"
-        head -n 20 "$CACHE_DIR/pending.txt" | sed 's/^/    /'
-        echo ""
-    fi
-
-    if [[ -n "$AUR_HELPER" ]]; then
-        "$AUR_HELPER" -Syu
-    else
-        sudo pacman -Syu
-    fi
-
-    # Clear pending updates cache and hide tray icon
-    mkdir -p "$CACHE_DIR"
-    : > "$CACHE_DIR/pending.txt"
-    echo "0 0 0" > "$CACHE_DIR/count"
-    date +%s > "$CACHE_DIR/last_check"
-    pkill -f "larp-update-tray" 2>/dev/null || true
-
-    echo -e "\n  ${GREEN}${BOLD}✔ Система обновлена! Иконка в трее скрыта.${NC}\n"
-}
-
-run_gaming_install_menu() {
-    while true; do
-        banner
-        echo -e "  ${BOLD}Игровой набор Larp Linux${NC} (введите номер чтобы переключить):\n"
-        echo -e "  ${BOLD}1)${NC} $(flag_icon $OPT_LIBS) Игровые библиотеки + Wine-Staging + Vulkan + 32-bit (multilib)"
-        echo -e "  ${BOLD}2)${NC} $(flag_icon $OPT_STEAM) Steam + GameMode (gamemoderun) + Gamescope (как в SteamOS/Bazzite)"
-        echo -e "  ${BOLD}3)${NC} $(flag_icon $OPT_HUD) MangoHud (32+64 bit) + GOverlay + vkBasalt"
-        echo -e "  ${BOLD}4)${NC} $(flag_icon $OPT_LAUNCHERS) Lutris + Heroic Games Launcher + ProtonUp-Qt + Protontricks"
-        echo -e "  ${BOLD}5)${NC} $(flag_icon $OPT_TWEAKS) Игровые твики ядра (vm.max_map_count, esync/fsync, конфиг MangoHud)"
-        echo ""
-        echo -e "  ${GREEN}${BOLD}Enter / S)${NC} Начать установку выбранного"
-        echo -e "  ${DIM}B)${NC} Назад в главное меню"
-        echo ""
-        read -rp "  Выбор > " choice
-        case "${choice,,}" in
-            1) OPT_LIBS=$((1 - OPT_LIBS)) ;;
-            2) OPT_STEAM=$((1 - OPT_STEAM)) ;;
-            3) OPT_HUD=$((1 - OPT_HUD)) ;;
-            4) OPT_LAUNCHERS=$((1 - OPT_LAUNCHERS)) ;;
-            5) OPT_TWEAKS=$((1 - OPT_TWEAKS)) ;;
-            ""|"s"|"start"|"y")
-                ensure_multilib
-                [[ "$OPT_LIBS" -eq 1 ]] && install_gaming_libs
-                [[ "$OPT_STEAM" -eq 1 ]] && install_steam_stack
-                [[ "$OPT_HUD" -eq 1 ]] && install_hud_stack
-                [[ "$OPT_LAUNCHERS" -eq 1 ]] && install_extra_launchers
-                [[ "$OPT_TWEAKS" -eq 1 ]] && apply_gaming_tweaks
-                echo ""
-                echo -e "${GREEN}${BOLD}✔ Игровой набор Larp Linux установлен!${NC}"
-                echo -e "  • В Steam: ${CYAN}gamemoderun mangohud %command%${NC}"
-                echo -e "  • С Gamescope: ${CYAN}gamescope -W 1920 -H 1080 -f -- gamemoderun mangohud %command%${NC}"
-                echo -e "  • Настройка HUD: ${BOLD}goverlay${NC}  |  GE-Proton: ${BOLD}protonup-qt${NC}\n"
-                read -rp "  Нажмите Enter чтобы вернуться..." _
-                return 0
-                ;;
-            "b"|"q") return 0 ;;
-        esac
-    done
-}
-
-main_menu() {
-    while true; do
-        banner
-        echo -e "  Выберите действие:\n"
-        echo -e "  ${BOLD}1)${NC} ${GREEN}Установить игровой набор${NC} (Steam, MangoHud, GOverlay, GameMode, Gamescope, Wine, библ.)"
-        echo -e "  ${BOLD}2)${NC} ${CYAN}Проверить систему и обновления${NC} (GPU, Vulkan, PipeWire, ZRAM, pacman + AUR)"
-        echo -e "  ${BOLD}3)${NC} ${YELLOW}Обновить систему сейчас${NC} (${AUR_HELPER:-pacman} -Syu)"
-        echo -e "  ${DIM}Q)${NC} Выход\n"
-        read -rp "  Выбор > " act
-        case "${act,,}" in
-            1) run_gaming_install_menu ;;
-            2) run_system_check; read -rp "  Нажмите Enter чтобы вернуться..." _ ;;
-            3) run_system_update; read -rp "  Нажмите Enter чтобы вернуться..." _ ;;
-            "q"|"exit"|"") exit 0 ;;
-        esac
-    done
-}
-
-case "${1:-}" in
-    --all|-y)
-        banner
-        ensure_multilib
-        install_gaming_libs
-        install_steam_stack
-        install_hud_stack
-        install_extra_launchers
-        apply_gaming_tweaks
-        ;;
-    --check)
-        run_system_check
-        ;;
-    --update)
-        run_system_update
-        read -rp "Нажмите Enter чтобы закрыть..." _
-        ;;
-    *)
-        main_menu
-        ;;
-esac
+main "$@"

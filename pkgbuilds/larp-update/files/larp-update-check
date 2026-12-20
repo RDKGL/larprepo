@@ -3,7 +3,7 @@ set -euo pipefail
 
 # =============================================================================
 # Larp Linux — Daily Update Checker (larp-update-check)
-# Runs strictly once per day (via systemd user timer + timestamp guard).
+# Runs strictly once per day (via systemd user timer + 24h timestamp guard).
 # Spawns larp-update-tray ONLY when system or AUR updates are available!
 # =============================================================================
 
@@ -24,7 +24,7 @@ done
 
 mkdir -p "$CACHE_DIR"
 
-# Enforce once-per-day interval (86400 seconds) unless --force
+# Enforce once-per-day interval (~23h guard) unless --force
 now="$(date +%s)"
 if [[ "$FORCE" -eq 0 && -f "$LAST_CHECK_FILE" ]]; then
     last="$(cat "$LAST_CHECK_FILE" 2>/dev/null || echo 0)"
@@ -33,13 +33,13 @@ if [[ "$FORCE" -eq 0 && -f "$LAST_CHECK_FILE" ]]; then
     fi
 fi
 
-# Check official Arch updates safely (checkupdates never modifies system DB)
+# Check official Arch updates safely (non-root, never partial-upgrades)
 pac_updates=""
 if command -v checkupdates >/dev/null 2>&1; then
     pac_updates="$(checkupdates 2>/dev/null || true)"
 fi
 
-# Check AUR updates via paru (if installed)
+# Check AUR updates via paru
 aur_updates=""
 if command -v paru >/dev/null 2>&1; then
     aur_updates="$(paru -Qua 2>/dev/null || true)"
@@ -53,7 +53,6 @@ aur_cnt=0
 [[ -n "$aur_updates" ]] && aur_cnt="$(printf '%s\n' "$aur_updates" | wc -l)"
 total=$((pac_cnt + aur_cnt))
 
-# Save cache
 echo "$now" > "$LAST_CHECK_FILE"
 echo "$total $pac_cnt $aur_cnt" > "$COUNT_FILE"
 {
@@ -72,21 +71,18 @@ if [[ "$PRINT_OUT" -eq 1 ]]; then
 fi
 
 if [[ "$total" -gt 0 ]]; then
-    # Send desktop notification (dunst)
     if [[ -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]] && command -v notify-send >/dev/null 2>&1; then
         notify_icon=()
         [[ -f "$ICON_PATH" ]] && notify_icon=(-i "$ICON_PATH")
         notify-send "${notify_icon[@]}" "Larp Linux — Доступны обновления ($total)" \
-            "Официальные: $pac_cnt  •  AUR: $aur_cnt\nНажмите на иконку в трее или запустите larp-gaming." || true
+            "Официальные: $pac_cnt  •  AUR: $aur_cnt\nНажмите на иконку в трее или запустите larp-update." || true
     fi
 
-    # Launch tray icon if GUI session active and tray not already running
     if [[ -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]]; then
         if ! pgrep -u "$UID" -f "larp-update-tray" >/dev/null 2>&1; then
             nohup /usr/bin/larp-update-tray >/dev/null 2>&1 </dev/null &
         fi
     fi
 else
-    # Zero updates -> ensure tray icon is hidden (0 MB RAM!)
     pkill -u "$UID" -f "larp-update-tray" 2>/dev/null || true
 fi

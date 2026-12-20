@@ -2,7 +2,7 @@
 """
 Larp Linux — Lightweight System Tray Update Indicator (larp-update-tray)
 Appears in the system tray (Polybar / i3 / XFCE / KDE) ONLY when updates are pending.
-Uses ~15 MB only while visible; exits automatically once updates are applied (0 MB RAM!).
+Exits automatically once updates are installed (0 MB RAM when up-to-date!).
 """
 
 import os
@@ -80,22 +80,22 @@ def main() -> None:
     refresh_tooltip()
 
     def on_left_click(_icon) -> None:
-        launch_in_terminal(["larp-gaming", "--update"])
+        launch_in_terminal(["larp-update", "--update"])
 
     def on_right_click(_icon, button, activate_time) -> None:
         menu = Gtk.Menu()
 
         item_upd = Gtk.MenuItem(label="Обновить систему (paru -Syu)")
-        item_upd.connect("activate", lambda *_: launch_in_terminal(["larp-gaming", "--update"]))
+        item_upd.connect("activate", lambda *_: launch_in_terminal(["larp-update", "--update"]))
         menu.append(item_upd)
 
-        item_gam = Gtk.MenuItem(label="Открыть Larp Gaming & Проверка")
-        item_gam.connect("activate", lambda *_: launch_in_terminal(["larp-gaming"]))
-        menu.append(item_gam)
-
-        item_chk = Gtk.MenuItem(label="Проверить обновления сейчас")
-        item_chk.connect("activate", lambda *_: subprocess.Popen(["larp-update-check", "--force"], start_new_session=True))
+        item_chk = Gtk.MenuItem(label="Открыть larp-update (проверка системы)")
+        item_chk.connect("activate", lambda *_: launch_in_terminal(["larp-update"]))
         menu.append(item_chk)
+
+        item_now = Gtk.MenuItem(label="Проверить обновления сейчас")
+        item_now.connect("activate", lambda *_: subprocess.Popen(["larp-update-check", "--force"], start_new_session=True))
+        menu.append(item_now)
 
         menu.append(Gtk.SeparatorMenuItem())
 
@@ -109,7 +109,6 @@ def main() -> None:
     tray.connect("activate", on_left_click)
     tray.connect("popup-menu", on_right_click)
 
-    # Check local cache file every 60s (zero network) to auto-close once user updates
     GLib.timeout_add_seconds(60, refresh_tooltip)
     Gtk.main()
 

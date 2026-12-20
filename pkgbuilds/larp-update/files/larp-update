@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# =============================================================================
+# Larp Linux — System Health Checker & Package Updater (larp-update)
+# Works with pacman + paru, paired with daily larp-update-check.timer & tray icon.
+# =============================================================================
+
+PINK='\033[38;2;242;116;136m'
+GREEN='\033[1;32m'
+YELLOW='\033[1;33m'
+CYAN='\033[1;36m'
+RED='\033[1;31m'
+BOLD='\033[1m'
+DIM='\033[2m'
+NC='\033[0m'
+
+if [[ "$EUID" -eq 0 ]]; then
+    echo -e "${RED}Ошибка:${NC} запускайте ${BOLD}larp-update${NC} от обычного пользователя (не через sudo)."
+    exit 1
+fi
+
+AUR_HELPER=""
+if command -v paru >/dev/null 2>&1; then
+    AUR_HELPER="paru"
+elif command -v yay >/dev/null 2>&1; then
+    AUR_HELPER="yay"
+fi
+
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/larp-updates"
+
+banner() {
+    clear
+    echo -e "${PINK}${BOLD}"
+    echo "  █   ▄▀█ █▀█ █▀█   █   █ █▄ █ █ █ ▀▄▀   SYSTEM & UPDATER"
+    echo "  █▄▄ █▀█ █▀▄ █▀▀   █▄▄ █ █ ▀█ █▄█ █ █   (larp-update)"
+    echo -e "${NC}"
+}
+
+run_system_check() {
+    banner
+    echo -e "  ${CYAN}${BOLD}Проверка состояния системы Larp Linux:${NC}\n"
+
+    echo -e "  ${GREEN}✓${NC} Ядро       : $(uname -r)"
+
+    local repos=""
+    for r in core extra multilib larprepo; do
+        grep -qE "^\[$r\]" /etc/pacman.conf && repos+="$r "
+    done
+    echo -e "  ${GREEN}✓${NC} Репо       : ${repos:-нет}"
+
+    if [[ -n "$AUR_HELPER" ]]; then
+        echo -e "  ${GREEN}✓${NC} AUR        : $AUR_HELPER установлен"
+    else
+        echo -e "  ${YELLOW}!${NC} AUR        : paru не найден"
+    fi
+
+    local gpus
+    gpus="$(lspci 2>/dev/null | grep -iE 'vga|3d|display' | sed 's/.*: //' | paste -sd ' + ' -)"
+    echo -e "  ${GREEN}✓${NC} GPU        : ${gpus:-не определено}"
+    if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
+        local nv_ver
+        nv_ver="$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -n1)"
+        echo -e "  ${GREEN}✓${NC} NVIDIA     : драйвер активен (${nv_ver})"
+    fi
+    if command -v vulkaninfo >/dev/null 2>&1; then
+        local vk_devs
+        vk_devs="$(vulkaninfo --summary 2>/dev/null | grep 'deviceName' | sed 's/.*= //' | paste -sd ', ' - || true)"
+        echo -e "  ${GREEN}✓${NC} Vulkan     : ${vk_devs:-не обнаружен}"
+    fi
+
+    if pgrep -x pipewire >/dev/null 2>&1; then
+        echo -e "  ${GREEN}✓${NC} Звук       : PipeWire работает"
+    else
+        echo -e "  ${YELLOW}!${NC} Звук       : PipeWire не запущен"
+    fi
+
+    if swapon --show 2>/dev/null | grep -q zram; then
+        echo -e "  ${GREEN}✓${NC} ZRAM       : активен"
+    else
+        echo -e "  ${DIM}•${NC} ZRAM       : не активен"
+    fi
+
+    if [[ -d /run/systemd/system ]] && systemctl --user is-enabled larp-update-check.timer >/dev/null 2>&1; then
+        echo -e "  ${GREEN}✓${NC} Автопровер.: 1 раз в день (larp-update-check.timer включён)"
+    else
+        echo -e "  ${DIM}•${NC} Автопровер.: таймер выключен"
+    fi
+
+    echo -e "\n  ${CYAN}Проверка доступных обновлений (pacman + AUR)...${NC}"
+    if command -v larp-update-check >/dev/null 2>&1; then
+        larp-update-check --force --print || true
+    elif command -v checkupdates >/dev/null 2>&1; then
+        local pac_cnt
+        pac_cnt="$(checkupdates 2>/dev/null | wc -l || echo 0)"
+        echo -e "  Официальные обновления pacman: ${BOLD}$pac_cnt${NC}"
+    fi
+    echo ""
+}
+
+run_system_update() {
+    banner
+    echo -e "  ${CYAN}${BOLD}Обновление пакетов Larp Linux...${NC}\n"
+
+    if [[ -f "$CACHE_DIR/pending.txt" && -s "$CACHE_DIR/pending.txt" ]]; then
+        echo -e "  ${DIM}Ожидают обновления:${NC}"
+        head -n 20 "$CACHE_DIR/pending.txt" | sed 's/^/    • /'
+        echo ""
+    fi
+
+    if [[ -n "$AUR_HELPER" ]]; then
+        "$AUR_HELPER" -Syu
+    else
+        sudo pacman -Syu
+    fi
+
+    # Clear pending cache & hide tray icon
+    mkdir -p "$CACHE_DIR"
+    : > "$CACHE_DIR/pending.txt"
+    echo "0 0 0" > "$CACHE_DIR/count"
+    date +%s > "$CACHE_DIR/last_check"
+    pkill -u "$UID" -f "larp-update-tray" 2>/dev/null || true
+
+    echo -e "\n  ${GREEN}${BOLD}✔ Система обновлена! Иконка в трее скрыта.${NC}\n"
+}
+
+main_menu() {
+    while true; do
+        banner
+        echo -e "  Выберите действие:\n"
+        echo -e "  ${BOLD}1)${NC} ${GREEN}Обновить систему сейчас${NC} (${AUR_HELPER:-pacman} -Syu)"
+        echo -e "  ${BOLD}2)${NC} ${CYAN}Проверить систему и обновления${NC} (GPU, Vulkan, PipeWire, ZRAM, pacman + AUR)"
+        echo -e "  ${BOLD}3)${NC} ${YELLOW}Очистить кэш старых пакетов${NC} (paccache -r)"
+        echo -e "  ${DIM}Q)${NC} Выход\n"
+        read -rp "  Выбор > " act
+        case "${act,,}" in
+            1) run_system_update; read -rp "  Нажмите Enter чтобы вернуться..." _ ;;
+            2) run_system_check; read -rp "  Нажмите Enter чтобы вернуться..." _ ;;
+            3)
+                if command -v paccache >/dev/null 2>&1; then
+                    sudo paccache -r
+                else
+                    sudo pacman -Sc
+                fi
+                read -rp "  Нажмите Enter чтобы вернуться..." _
+                ;;
+            "q"|"exit"|"") exit 0 ;;
+        esac
+    done
+}
+
+case "${1:-}" in
+    --check|-c)
+        run_system_check
+        ;;
+    --update|-u)
+        run_system_update
+        read -rp "Нажмите Enter чтобы закрыть..." _
+        ;;
+    *)
+        main_menu
+        ;;
+esac
