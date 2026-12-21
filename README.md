@@ -1,23 +1,37 @@
-# larprepo — Official Package & Dotfiles Repository for Larp Linux
+# larprepo — Official Package, Dotfiles & NVIDIA Driver Repository for Larp Linux
 
-Pacman repository for **Larp Linux** installer, desktop environments, window manager configs, gaming setup, system updater, and prebuilt AUR helpers.
+Official pacman repository for **Larp Linux** — installer, window manager configs, curated wallpapers, gaming & update utilities, and prebuilt legacy NVIDIA driver branches (`nvidia580`, `nvidia470`, `nvidia390`) **without requiring Chaotic-AUR or AUR on user systems**.
 
 ## Add to `/etc/pacman.conf`
+
+Releases host the full repository snapshot (`larprepo.db` + all `.pkg.tar.zst` assets):
 
 ```ini
 [larprepo]
 SigLevel = Optional TrustAll
+Server = https://github.com/RDKGL/larprepo/releases/latest/download
 Server = https://raw.githubusercontent.com/RDKGL/larprepo/main/$arch
 ```
 
+## One-Command NVIDIA Legacy Drivers (No AUR / No Chaotic-AUR)
+
+Make sure headers for your installed kernel(s) are installed (`linux-headers`, `linux-lts-headers`, or `linux-zen-headers`), then run a single command:
+
+| GPU Generation | Branch | Command |
+|---|---|---|
+| Maxwell / Pascal / Volta (GTX 750 / 900 / 1000 / MX100–300) | `580xx` | `sudo pacman -S nvidia580` |
+| Kepler (GeForce 600 / 700 / GTX 670MX / 800M) | `470xx` | `sudo pacman -S nvidia470` |
+| Fermi (GeForce 400 / 500 / 600M / GT 820M) | `390xx` | `sudo pacman -S nvidia390` |
+
+Each metapackage installs the matching `dkms`, `utils` (`nvidia-smi`), `opencl`, `lib32` libraries, Vulkan loader, modprobe KMS config, and `mkinitcpio` pacman hook. *(Modern Turing/Ampere/Ada/Blackwell RTX 20–50 / GTX 16 use official Arch `nvidia-open-dkms`; 340xx is intentionally not included.)*
+
 ## Available Packages
 
-- **`larpinstaller`** — Step-by-step TUI installer for Larp Linux (auto/manual disk layout, automatic Limine UEFI/BIOS with `Limine.png`, auto GPU drivers for NVIDIA/AMD/Intel/PRIME, mirror benchmark, `larp-live-menu`).
-- **`i3-larp-config`** — Complete Larp Linux Dark Noir i3wm desktop (`i3-wm`, `polybar`, `rofi`, `picom`, `dunst`, `kitty`, `feh`, `i3lock`, `fastfetch`, `wallpaperi3.png`) with automatic user config application.
-- **`larp-gaming`** — One-shot Gaming Setup installer (CachyOS/Bazzite style: Steam, MangoHud, GOverlay, GameMode, Gamescope, Wine-Staging, Lutris, Heroic, ProtonUp-Qt, 32-bit libs & kernel gaming tweaks).
-- **`larp-update`** — System health checker, `pacman`/`paru` updater (`larp-update`), and once-per-day update checker with lightweight tray icon (`larp-update-check.timer` + `larp-update-tray`).
-- **`paru-bin`** — Prebuilt `paru` AUR helper ready for instant installation on Larp Linux Live ISO and target systems.
-
-```bash
-sudo pacman -Sy larpinstaller i3-larp-config larp-gaming larp-update paru-bin
-```
+- **`larpinstaller`** — Step-by-step TUI installer for Larp Linux (auto/manual disk layout, automatic Limine UEFI/BIOS, auto GPU drivers, mirror benchmark, `larp-live-menu`).
+- **`larp-drivers`** — Automatic GPU detection & driver manager (`sudo larp-drivers`).
+- **`larp-wallpapers`** — Official Larp Linux wallpaper collection (`/usr/share/backgrounds/larplinux/`).
+- **`larp-sddm-theme`** — Wuthering Waves animated Qt6 SDDM theme.
+- **`i3-larp-config`**, **`bspwm-larp-config`**, **`awesome-larp-config`**, **`hyprland-larp-config`**, **`sway-larp-config`**, **`niri-larp-config`** — Larp Linux Dark Noir WM configs.
+- **`larp-gaming`** — One-shot Gaming Setup installer (Steam, MangoHud, GOverlay, GameMode, Gamescope, Wine-Staging, Lutris, Heroic, ProtonUp-Qt).
+- **`larp-update`** — System health checker, updater, and daily tray update notifier.
+- **`paru-bin`** — Prebuilt `paru` AUR helper.

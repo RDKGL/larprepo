@@ -1,0 +1,54 @@
+# Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
+pkgname=nvidia580
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Larp Linux NVIDIA 580xx driver metapackage (Maxwell / Pascal / Volta: DKMS, utils, OpenCL, lib32, KMS)"
+arch=('x86_64')
+url="https://github.com/RDKGL/larprepo"
+license=('custom')
+depends=(
+    'dkms'
+    'nvidia-580xx-dkms'
+    'nvidia-580xx-utils'
+    'opencl-nvidia-580xx'
+    'lib32-nvidia-580xx-utils'
+    'lib32-opencl-nvidia-580xx'
+    'vulkan-icd-loader'
+    'lib32-vulkan-icd-loader'
+)
+optdepends=(
+    'nvidia-580xx-settings: NVIDIA X Server Settings GUI'
+    'nvidia-prime: Hybrid/Optimus GPU offload (prime-run)'
+)
+conflicts=('nvidia470' 'nvidia390')
+install=nvidia580.install
+
+package() {
+    install -dm755 "$pkgdir/etc/modprobe.d"
+    cat > "$pkgdir/etc/modprobe.d/10-larp-nvidia-blacklist.conf" <<'EOF'
+blacklist nouveau
+options nouveau modeset=0
+EOF
+
+    cat > "$pkgdir/etc/modprobe.d/20-larp-nvidia-drm.conf" <<'EOF'
+options nvidia_drm modeset=1 fbdev=1
+EOF
+
+    install -dm755 "$pkgdir/etc/pacman.d/hooks"
+    cat > "$pkgdir/etc/pacman.d/hooks/nvidia-larp.hook" <<'EOF'
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = nvidia*
+Target = linux*
+
+[Action]
+Description = Updating NVIDIA modules in initramfs...
+Depends = mkinitcpio
+When = PostTransaction
+NeedsTargets
+Exec = /bin/sh -c 'while read -r trg; do case $trg in linux*) exit 0; esac; done; /usr/bin/mkinitcpio -P'
+EOF
+}

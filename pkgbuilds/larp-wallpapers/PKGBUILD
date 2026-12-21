@@ -1,0 +1,22 @@
+# Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
+pkgname=larp-wallpapers
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Official Larp Linux curated wallpaper collection"
+arch=('any')
+url="https://github.com/RDKGL/larprepo"
+license=('custom')
+
+package() {
+    local src="$startdir/files"
+    install -dm755 "$pkgdir/usr/share/backgrounds/larplinux"
+    install -dm755 "$pkgdir/usr/share/larplinux/wallpapers"
+
+    shopt -s nullglob
+    for img in "$src"/*.png "$src"/*.jpg "$src"/*.jpeg "$src"/*.webp; do
+        local base
+        base="$(basename "$img")"
+        install -Dm644 "$img" "$pkgdir/usr/share/backgrounds/larplinux/$base"
+        ln -sf "/usr/share/backgrounds/larplinux/$base" "$pkgdir/usr/share/larplinux/wallpapers/$base"
+    done
+}

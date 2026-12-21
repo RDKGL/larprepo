@@ -1,4 +1,4 @@
-__pycache__/
-*.pyc
-pkg/
-src/
+staging/
+pkgbuilds/*/pkg/
+pkgbuilds/*/src/
+pkgbuilds/*/*.pkg.tar.*

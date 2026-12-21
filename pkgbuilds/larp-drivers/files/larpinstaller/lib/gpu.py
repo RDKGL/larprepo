@@ -39,14 +39,17 @@ class NvidiaDriverSpec:
     cmdline_params: list[str]
     modprobe_options: list[str]
     enable_sleep_services: bool
-    # Exact AUR pkgbase mapping (split PKGBUILDs build utils + dkms together!)
+    # LarpRepo prebuilt metapackage (installed directly via pacman, NO Chaotic-AUR/AUR needed!)
+    larprepo_metapackage: str = ""
+    # Legacy AUR fallback pkgbases (used ONLY if LarpRepo Release metapackage is unavailable)
     aur_core_pkgbase: str = ""
     aur_core_pkgs: list[str] = field(default_factory=list)
     aur_lib32_pkgbase: str = ""
     aur_optional_pkgbase: str = ""
 
 
-# Exact Arch Linux / AUR package & kernel specs for every NVIDIA driver branch
+# Exact Arch Linux / LarpRepo package & kernel specs for supported NVIDIA driver branches
+# (340xx intentionally omitted per Larp Linux release policy)
 NVIDIA_BRANCH_SPECS: dict[str, NvidiaDriverSpec] = {
     "nvidia-open-dkms": NvidiaDriverSpec(
         branch="nvidia-open-dkms",
@@ -61,12 +64,13 @@ NVIDIA_BRANCH_SPECS: dict[str, NvidiaDriverSpec] = {
     "580xx": NvidiaDriverSpec(
         branch="580xx",
         via_aur=True,
-        core_packages=["nvidia-580xx-dkms", "nvidia-580xx-utils", "lib32-nvidia-580xx-utils"],
+        core_packages=["nvidia-580xx-dkms", "nvidia-580xx-utils", "opencl-nvidia-580xx", "lib32-nvidia-580xx-utils", "lib32-opencl-nvidia-580xx"],
         optional_packages=["nvidia-580xx-settings"],
         early_kms_modules=["nvidia", "nvidia_modeset", "nvidia_uvm", "nvidia_drm"],
         cmdline_params=["nvidia_drm.modeset=1", "nvidia_drm.fbdev=1"],
         modprobe_options=["options nvidia_drm modeset=1 fbdev=1"],
         enable_sleep_services=True,
+        larprepo_metapackage="nvidia580",
         aur_core_pkgbase="nvidia-580xx-utils",
         aur_core_pkgs=["nvidia-580xx-utils", "nvidia-580xx-dkms"],
         aur_lib32_pkgbase="lib32-nvidia-580xx-utils",
@@ -75,12 +79,13 @@ NVIDIA_BRANCH_SPECS: dict[str, NvidiaDriverSpec] = {
     "470xx": NvidiaDriverSpec(
         branch="470xx",
         via_aur=True,
-        core_packages=["nvidia-470xx-dkms", "nvidia-470xx-utils", "lib32-nvidia-470xx-utils"],
+        core_packages=["nvidia-470xx-dkms", "nvidia-470xx-utils", "opencl-nvidia-470xx", "lib32-nvidia-470xx-utils", "lib32-opencl-nvidia-470xx"],
         optional_packages=["nvidia-470xx-settings"],
         early_kms_modules=["nvidia", "nvidia_modeset", "nvidia_uvm", "nvidia_drm"],
         cmdline_params=["nvidia_drm.modeset=1"],
         modprobe_options=["options nvidia_drm modeset=1"],
         enable_sleep_services=True,
+        larprepo_metapackage="nvidia470",
         aur_core_pkgbase="nvidia-470xx-utils",
         aur_core_pkgs=["nvidia-470xx-utils", "nvidia-470xx-dkms"],
         aur_lib32_pkgbase="lib32-nvidia-470xx-utils",
@@ -89,58 +94,17 @@ NVIDIA_BRANCH_SPECS: dict[str, NvidiaDriverSpec] = {
     "390xx": NvidiaDriverSpec(
         branch="390xx",
         via_aur=True,
-        core_packages=["nvidia-390xx-dkms", "nvidia-390xx-utils", "lib32-nvidia-390xx-utils"],
+        core_packages=["nvidia-390xx-dkms", "nvidia-390xx-utils", "opencl-nvidia-390xx", "lib32-nvidia-390xx-utils", "lib32-opencl-nvidia-390xx"],
         optional_packages=["nvidia-390xx-settings"],
         early_kms_modules=["nvidia", "nvidia_modeset", "nvidia_uvm", "nvidia_drm"],
         cmdline_params=["nvidia_drm.modeset=1"],
         modprobe_options=["options nvidia_drm modeset=1"],
         enable_sleep_services=False,
+        larprepo_metapackage="nvidia390",
         aur_core_pkgbase="nvidia-390xx-utils",
         aur_core_pkgs=["nvidia-390xx-utils", "nvidia-390xx-dkms"],
         aur_lib32_pkgbase="lib32-nvidia-390xx-utils",
         aur_optional_pkgbase="nvidia-390xx-settings",
-    ),
-    "340xx": NvidiaDriverSpec(
-        branch="340xx",
-        via_aur=True,
-        core_packages=["nvidia-340xx-dkms", "nvidia-340xx-utils", "lib32-nvidia-340xx-utils"],
-        optional_packages=["nvidia-340xx-settings"],
-        early_kms_modules=["nvidia", "nvidia_uvm"],
-        cmdline_params=[],
-        modprobe_options=[],
-        enable_sleep_services=False,
-        aur_core_pkgbase="nvidia-340xx-utils",
-        aur_core_pkgs=["nvidia-340xx-utils", "nvidia-340xx-dkms"],
-        aur_lib32_pkgbase="lib32-nvidia-340xx-utils",
-        aur_optional_pkgbase="nvidia-340xx-settings",
-    ),
-    "304xx": NvidiaDriverSpec(
-        branch="304xx",
-        via_aur=True,
-        core_packages=["nvidia-304xx-dkms", "nvidia-304xx-utils", "lib32-nvidia-304xx-utils"],
-        optional_packages=[],
-        early_kms_modules=["nvidia"],
-        cmdline_params=[],
-        modprobe_options=[],
-        enable_sleep_services=False,
-        aur_core_pkgbase="nvidia-304xx-utils",
-        aur_core_pkgs=["nvidia-304xx-utils", "nvidia-304xx-dkms"],
-        aur_lib32_pkgbase="lib32-nvidia-304xx-utils",
-        aur_optional_pkgbase="",
-    ),
-    "173xx": NvidiaDriverSpec(
-        branch="173xx",
-        via_aur=True,
-        core_packages=["nvidia-173xx-dkms"],
-        optional_packages=[],
-        early_kms_modules=["nvidia"],
-        cmdline_params=[],
-        modprobe_options=[],
-        enable_sleep_services=False,
-        aur_core_pkgbase="nvidia-173xx-dkms",
-        aur_core_pkgs=["nvidia-173xx-dkms"],
-        aur_lib32_pkgbase="",
-        aur_optional_pkgbase="",
     ),
 }
 
@@ -190,7 +154,7 @@ OFFICIAL_NVIDIA_CONFLICTS = [
     "nvidia-utils",
 ]
 
-ALL_LEGACY_BRANCHES = ("580xx", "470xx", "390xx", "340xx", "304xx", "173xx")
+ALL_LEGACY_BRANCHES = ("580xx", "470xx", "390xx")
 
 
 @dataclass
@@ -214,8 +178,11 @@ class GpuPlan:
         if self.has_amd:
             parts.append("AMD (mesa+vulkan-radeon)")
         if self.nvidia and self.nvidia_spec:
-            src = "AUR/paru" if self.nvidia_spec.via_aur else "pacman"
-            parts.append(f"NVIDIA {self.nvidia_spec.branch} ({src})")
+            if self.nvidia_spec.larprepo_metapackage:
+                parts.append(f"NVIDIA {self.nvidia_spec.branch} (larprepo: {self.nvidia_spec.larprepo_metapackage})")
+            else:
+                src = "AUR/paru" if self.nvidia_spec.via_aur else "pacman"
+                parts.append(f"NVIDIA {self.nvidia_spec.branch} ({src})")
         elif self.nvidia:
             parts.append(f"NVIDIA ({self.nvidia.driver_branch})")
 
@@ -570,66 +537,104 @@ def configure_gpu_in_chroot(
 
         if not spec.via_aur:
             # Official modern NVIDIA (nvidia-open-dkms + nvidia-utils + lib32-nvidia-utils)
-            _run_dkms_for_all_kernels(target_mount, _log)
+            if not _nvidia_module_present(target):
+                _run_dkms_for_all_kernels(target_mount, _log)
             nvidia_ready = _nvidia_module_present(target)
         else:
-            # Legacy AUR NVIDIA (580xx / 470xx / 390xx / 340xx / 304xx / 173xx)
-            tmp_sudo = target / "etc" / "sudoers.d" / "98-larpinstaller-gpu-nopasswd"
-            tmp_sudo.parent.mkdir(parents=True, exist_ok=True)
-            tmp_sudo.write_text(f"{username} ALL=(ALL) NOPASSWD: ALL\n", encoding="utf-8")
-            tmp_sudo.chmod(0o440)
-            try:
-                # Phase A: Core driver (nvidia-XXXxx-utils + nvidia-XXXxx-dkms)
-                core_ok = _install_aur_pkgbase(
-                    target_mount,
-                    username,
-                    spec.aur_core_pkgbase,
-                    spec.aur_core_pkgs,
-                    _log,
-                )
+            # Legacy NVIDIA (580xx / 470xx / 390xx):
+            # PRIMARY PATH: Install prebuilt metapackage directly from [larprepo] (NO Chaotic-AUR / NO AUR!)
+            metapkg = spec.larprepo_metapackage
+            installed_from_larprepo = False
 
-                if core_ok:
-                    # Phase B: 32-bit driver (lib32-nvidia-XXXxx-utils for Steam/Proton/Wine)
-                    if spec.aur_lib32_pkgbase:
-                        lib32_ok = _install_aur_pkgbase(
-                            target_mount,
-                            username,
-                            spec.aur_lib32_pkgbase,
-                            [spec.aur_lib32_pkgbase],
-                            _log,
-                        )
-                        if not lib32_ok:
-                            _log(f"[gpu] ПРЕДУПРЕЖДЕНИЕ: {spec.aur_lib32_pkgbase} не собрался (64-bit драйвер установлен).")
-
-                    # Phase C: Optional settings UI + ensure vulkan-icd-loader is installed AFTER nvidia-XXXxx-utils
-                    if spec.aur_optional_pkgbase:
-                        _install_aur_pkgbase(
-                            target_mount,
-                            username,
-                            spec.aur_optional_pkgbase,
-                            [spec.aur_optional_pkgbase],
-                            _log,
-                        )
-
+            if metapkg:
+                has_meta = (
                     _run_target(
                         target_mount,
-                        [*_pacman_base_cmd(target_mount), "-S", "--needed", "--noconfirm", "vulkan-icd-loader", "lib32-vulkan-icd-loader"],
+                        [*_pacman_base_cmd(target_mount), "-Si", f"larprepo/{metapkg}"],
+                        check=False,
+                    ).returncode
+                    == 0
+                )
+                if has_meta:
+                    _log(f"[gpu] Установка готового драйвера NVIDIA из [larprepo]: pacman -S {metapkg}...")
+                    mp_proc = _run_target(
+                        target_mount,
+                        [*_pacman_base_cmd(target_mount), "-S", "--needed", "--noconfirm", metapkg],
                         log=_log,
                         check=False,
                     )
+                    if mp_proc.returncode == 0:
+                        installed_from_larprepo = True
+                        # Optional GUI settings package if also hosted in [larprepo]
+                        for opt_pkg in spec.optional_packages:
+                            if _run_target(target_mount, [*_pacman_base_cmd(target_mount), "-Si", f"larprepo/{opt_pkg}"], check=False).returncode == 0:
+                                _run_target(
+                                    target_mount,
+                                    [*_pacman_base_cmd(target_mount), "-S", "--needed", "--noconfirm", opt_pkg],
+                                    log=_log,
+                                    check=False,
+                                )
+                        # Pacman's DKMS hook builds the module automatically; only run dkms manually if missing
+                        if not _nvidia_module_present(target):
+                            _run_dkms_for_all_kernels(target_mount, _log)
+                        nvidia_ready = _nvidia_module_present(target)
+                        has_smi = (target / "usr" / "bin" / "nvidia-smi").is_file()
+                        _log(f"[gpu] Проверка после установки {metapkg}: nvidia.ko={'OK' if nvidia_ready else 'НЕТ'}, nvidia-smi={'OK' if has_smi else 'НЕТ'}")
+                    else:
+                        _log(f"[gpu] ПРЕДУПРЕЖДЕНИЕ: установка {metapkg} из [larprepo] завершилась с ошибкой (код {mp_proc.returncode}).")
 
-                    # Explicitly build DKMS modules for every installed kernel
-                    _run_dkms_for_all_kernels(target_mount, _log)
-                    nvidia_ready = _nvidia_module_present(target)
-                else:
-                    _log(
-                        f"[gpu] ВНИМАНИЕ: сборка AUR-драйвера NVIDIA ({spec.branch}) завершилась с ошибкой. "
-                        "Система загрузится безопасно; после перезагрузки можно повторить через: sudo larp-drivers"
+            # FALLBACK PATH (only if [larprepo] Release metapackage is not published yet)
+            if not installed_from_larprepo and spec.aur_core_pkgbase:
+                _log(f"[gpu] Метапакет {metapkg or spec.branch} не найден в [larprepo] - пробую резервную сборку из AUR...")
+                tmp_sudo = target / "etc" / "sudoers.d" / "98-larpinstaller-gpu-nopasswd"
+                tmp_sudo.parent.mkdir(parents=True, exist_ok=True)
+                tmp_sudo.write_text(f"{username} ALL=(ALL) NOPASSWD: ALL\n", encoding="utf-8")
+                tmp_sudo.chmod(0o440)
+                try:
+                    core_ok = _install_aur_pkgbase(
+                        target_mount,
+                        username,
+                        spec.aur_core_pkgbase,
+                        spec.aur_core_pkgs,
+                        _log,
                     )
-                    nvidia_ready = False
-            finally:
-                if tmp_sudo.exists():
-                    tmp_sudo.unlink()
+                    if core_ok:
+                        if spec.aur_lib32_pkgbase:
+                            lib32_ok = _install_aur_pkgbase(
+                                target_mount,
+                                username,
+                                spec.aur_lib32_pkgbase,
+                                [spec.aur_lib32_pkgbase],
+                                _log,
+                            )
+                            if not lib32_ok:
+                                _log(f"[gpu] ПРЕДУПРЕЖДЕНИЕ: {spec.aur_lib32_pkgbase} не собрался (64-bit драйвер установлен).")
+                        if spec.aur_optional_pkgbase:
+                            _install_aur_pkgbase(
+                                target_mount,
+                                username,
+                                spec.aur_optional_pkgbase,
+                                [spec.aur_optional_pkgbase],
+                                _log,
+                            )
+                        _run_target(
+                            target_mount,
+                            [*_pacman_base_cmd(target_mount), "-S", "--needed", "--noconfirm", "vulkan-icd-loader", "lib32-vulkan-icd-loader"],
+                            log=_log,
+                            check=False,
+                        )
+                        if not _nvidia_module_present(target):
+                            _run_dkms_for_all_kernels(target_mount, _log)
+                        nvidia_ready = _nvidia_module_present(target)
+                    else:
+                        _log(
+                            f"[gpu] ВНИМАНИЕ: установка драйвера NVIDIA ({spec.branch}) завершилась с ошибкой. "
+                            f"Система загрузится безопасно; после перезагрузки повторите: sudo pacman -S {metapkg or 'larp-drivers'} или sudo larp-drivers"
+                        )
+                        nvidia_ready = False
+                finally:
+                    if tmp_sudo.exists():
+                        tmp_sudo.unlink()
     elif install_official_if_live and plan.pacman_packages:
         # Intel / AMD / VM live driver setup via larp-drivers
         _log(f"[gpu] Установка драйверов: {' '.join(plan.pacman_packages)}")
@@ -646,18 +651,20 @@ def configure_gpu_in_chroot(
         nvidia_ready = False
 
     # 3. Configure NVIDIA modprobe, blacklist fallback driver, pacman hook & sleep services
+    # (Skip writing duplicate files if already provided by nvidia580/nvidia470/nvidia390 metapackage)
     if nvidia_ready and plan.nvidia and plan.nvidia_spec:
         spec = plan.nvidia_spec
         modprobe_dir = target / "etc" / "modprobe.d"
         modprobe_dir.mkdir(parents=True, exist_ok=True)
 
-        (modprobe_dir / "10-nvidia-blacklist.conf").write_text(
-            "blacklist " + "nou" + "veau\n"
-            "options " + "nou" + "veau modeset=0\n",
-            encoding="utf-8",
-        )
+        if not (modprobe_dir / "10-larp-nvidia-blacklist.conf").is_file():
+            (modprobe_dir / "10-nvidia-blacklist.conf").write_text(
+                "blacklist " + "nou" + "veau\n"
+                "options " + "nou" + "veau modeset=0\n",
+                encoding="utf-8",
+            )
 
-        if spec.modprobe_options:
+        if spec.modprobe_options and not (modprobe_dir / "20-larp-nvidia-drm.conf").is_file():
             (modprobe_dir / "20-nvidia-drm.conf").write_text(
                 "\n".join(spec.modprobe_options) + "\n",
                 encoding="utf-8",
@@ -665,23 +672,24 @@ def configure_gpu_in_chroot(
 
         hook_dir = target / "etc" / "pacman.d" / "hooks"
         hook_dir.mkdir(parents=True, exist_ok=True)
-        (hook_dir / "nvidia-larp.hook").write_text(
-            "[Trigger]\n"
-            "Operation = Install\n"
-            "Operation = Upgrade\n"
-            "Operation = Remove\n"
-            "Type = Package\n"
-            "Target = nvidia*\n"
-            "Target = linux*\n"
-            "\n"
-            "[Action]\n"
-            "Description = Updating NVIDIA modules in initramfs...\n"
-            "Depends = mkinitcpio\n"
-            "When = PostTransaction\n"
-            "NeedsTargets\n"
-            "Exec = /bin/sh -c 'while read -r trg; do case $trg in linux*) exit 0; esac; done; /usr/bin/mkinitcpio -P'\n",
-            encoding="utf-8",
-        )
+        if not (hook_dir / "nvidia-larp.hook").is_file():
+            (hook_dir / "nvidia-larp.hook").write_text(
+                "[Trigger]\n"
+                "Operation = Install\n"
+                "Operation = Upgrade\n"
+                "Operation = Remove\n"
+                "Type = Package\n"
+                "Target = nvidia*\n"
+                "Target = linux*\n"
+                "\n"
+                "[Action]\n"
+                "Description = Updating NVIDIA modules in initramfs...\n"
+                "Depends = mkinitcpio\n"
+                "When = PostTransaction\n"
+                "NeedsTargets\n"
+                "Exec = /bin/sh -c 'while read -r trg; do case $trg in linux*) exit 0; esac; done; /usr/bin/mkinitcpio -P'\n",
+                encoding="utf-8",
+            )
 
         if spec.enable_sleep_services:
             for svc in ("nvidia-suspend.service", "nvidia-hibernate.service", "nvidia-resume.service"):

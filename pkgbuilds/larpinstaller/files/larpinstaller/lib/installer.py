@@ -5,7 +5,7 @@ import re
 import shutil
 from typing import Callable, Optional
 
-from ..config import BASE_PACKAGES, DESKTOP_BASE_APPS, LARPREPO_URL, InstallConfig
+from ..config import BASE_PACKAGES, DESKTOP_BASE_APPS, LARPREPO_FALLBACK_URL, LARPREPO_URL, InstallConfig
 from .bootloader import install_limine
 from .disk import generate_fstab, mount_manual_partitions, partition_and_mount, unmount_target
 from .gpu import GpuPlan, build_gpu_plan, configure_gpu_in_chroot
@@ -62,12 +62,13 @@ def enable_pacman_repos(
     if not re.search(r"^\[multilib\]\s*$", txt, flags=re.MULTILINE):
         txt = txt.rstrip() + "\n\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n"
 
-    # Official Larp Linux GitHub package repo [larprepo]
+    # Official Larp Linux GitHub package repo [larprepo] (GitHub Releases primary + Raw fallback)
     if include_larprepo and not re.search(r"^\[larprepo\]\s*$", txt, flags=re.MULTILINE):
         txt = txt.rstrip() + (
             "\n\n[larprepo]\n"
             "SigLevel = Optional TrustAll\n"
             f"Server = {LARPREPO_URL}\n"
+            f"Server = {LARPREPO_FALLBACK_URL}\n"
         )
 
     # Optionally attach Live ISO local repo (e.g., for prebuilt paru)

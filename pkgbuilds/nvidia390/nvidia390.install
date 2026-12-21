@@ -1,0 +1,9 @@
+post_install() {
+    echo "==> [nvidia390] Драйвер NVIDIA 390xx и конфиги KMS установлены."
+    echo "==> Убедитесь, что установлены headers для вашего ядра (рекомендуется linux-lts + linux-lts-headers)."
+    echo "==> После перезагрузки проверьте работу командой: nvidia-smi"
+}
+
+post_upgrade() {
+    post_install
+}

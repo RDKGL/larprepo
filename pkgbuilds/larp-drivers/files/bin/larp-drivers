@@ -16,8 +16,8 @@ import sys
 # Locate shared gpu/sys_utils library (works from /usr/lib/larp-drivers or project checkout)
 _HERE = Path(__file__).resolve()
 for _cand in (
-    Path("/usr/lib/larp-drivers"),
     _HERE.parents[1],
+    Path("/usr/lib/larp-drivers"),
     Path("/usr/lib/larpinstaller"),
 ):
     if (_cand / "larpinstaller" / "lib" / "gpu.py").is_file() or (_cand / "gpu.py").is_file():
@@ -111,8 +111,11 @@ def main() -> None:
     if plan.nvidia:
         print(f"  • Архитектура NVIDIA: {plan.nvidia.series}")
         print(f"  • Ветка драйвера:     {plan.nvidia.driver_branch}")
+        if plan.nvidia_spec and plan.nvidia_spec.larprepo_metapackage:
+            print(f"  • Метапакет larprepo: {plan.nvidia_spec.larprepo_metapackage} (pacman -S {plan.nvidia_spec.larprepo_metapackage})")
     print(f"  • pacman пакеты:      {', '.join(plan.pacman_packages) or '-'}")
-    print(f"  • AUR пакеты:         {', '.join(plan.aur_packages) or '-'}")
+    if not (plan.nvidia_spec and plan.nvidia_spec.larprepo_metapackage):
+        print(f"  • AUR пакеты:         {', '.join(plan.aur_packages) or '-'}")
     print(f"  • Early KMS модули:   {', '.join(plan.early_kms_modules) or '-'}")
     print("")
 

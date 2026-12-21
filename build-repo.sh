@@ -34,6 +34,12 @@ if [[ -f "$PROJECT_ROOT/bin/larp-drivers" && -d "$REPO_ROOT/pkgbuilds/larp-drive
     cp -f "$PROJECT_ROOT/larpinstaller/lib/gpu.py" "$REPO_ROOT/pkgbuilds/larp-drivers/files/larpinstaller/lib/gpu.py"
 fi
 
+if [[ -d "$PROJECT_ROOT/wallpapers" && -d "$REPO_ROOT/pkgbuilds/larp-wallpapers" ]]; then
+    rm -rf "$REPO_ROOT/pkgbuilds/larp-wallpapers/files"
+    mkdir -p "$REPO_ROOT/pkgbuilds/larp-wallpapers/files"
+    cp -f "$PROJECT_ROOT/wallpapers/"* "$REPO_ROOT/pkgbuilds/larp-wallpapers/files/" 2>/dev/null || true
+fi
+
 for pkgdir in "$REPO_ROOT"/pkgbuilds/*; do
     [[ -f "$pkgdir/PKGBUILD" ]] || continue
     pkgname="$(basename "$pkgdir")"

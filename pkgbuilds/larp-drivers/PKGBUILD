@@ -1,7 +1,7 @@
 # Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
 pkgname=larp-drivers
 pkgver=1.0.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Larp Linux automatic GPU driver installer & repair tool (all NVIDIA branches, AMD, Intel, Optimus PRIME)"
 arch=('any')
 url="https://github.com/RDKGL/larprepo"
