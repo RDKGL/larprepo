@@ -20,6 +20,11 @@ if [[ -d "$PROJECT_ROOT/larpinstaller" && -d "$REPO_ROOT/pkgbuilds/larpinstaller
     cp -f "$PROJECT_ROOT/bin/larpinstaller" "$REPO_ROOT/pkgbuilds/larpinstaller/files/bin/larpinstaller"
     cp -f "$PROJECT_ROOT/bin/larp-live-menu" "$REPO_ROOT/pkgbuilds/larpinstaller/files/bin/larp-live-menu"
 fi
+if [[ -f "$PROJECT_ROOT/bin/larp" && -d "$REPO_ROOT/pkgbuilds/larp" ]]; then
+    mkdir -p "$REPO_ROOT/pkgbuilds/larp/files"
+    chmod +x "$PROJECT_ROOT/bin/larp"
+    cp -f "$PROJECT_ROOT/bin/larp" "$REPO_ROOT/pkgbuilds/larp/files/larp"
+fi
 if [[ -f "$PROJECT_ROOT/bin/larp-gaming" && -d "$REPO_ROOT/pkgbuilds/larp-gaming/files" ]]; then
     cp -f "$PROJECT_ROOT/bin/larp-gaming" "$REPO_ROOT/pkgbuilds/larp-gaming/files/larp-gaming"
 fi
@@ -53,7 +58,7 @@ for pkgdir in "$REPO_ROOT"/pkgbuilds/*; do
             ;;
     esac
     echo "[larprepo] Building $pkgname..."
-    rm -f "$X86_DIR/${pkgname}"-*.pkg.tar.*
+    rm -f "$X86_DIR/${pkgname}"-[0-9]*.pkg.tar.*
     (
         cd "$pkgdir"
         rm -rf pkg src ./*.pkg.tar.*

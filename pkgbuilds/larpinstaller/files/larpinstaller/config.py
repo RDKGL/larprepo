@@ -172,6 +172,7 @@ BASE_PACKAGES = [
     "vim",
     "htop",
     "btop",
+    "larp",
     "larp-gaming",
     "larp-update",
     "larp-drivers",

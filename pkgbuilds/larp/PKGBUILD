@@ -1,0 +1,13 @@
+# Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
+pkgname=larp
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Larp Linux 3D rotating terminal animation (LARP!, --yes, --333)"
+arch=('any')
+url="https://github.com/RDKGL/larprepo"
+license=('MIT')
+depends=('python')
+
+package() {
+    install -Dm755 "$startdir/files/larp" "$pkgdir/usr/bin/larp"
+}

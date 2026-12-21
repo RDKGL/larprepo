@@ -27,6 +27,7 @@ Each metapackage installs the matching `dkms`, `utils` (`nvidia-smi`), `opencl`,
 
 ## Available Packages
 
+- **`larp`** — 3D rotating terminal animation (`larp`, `larp --yes`, `larp --333`, `larp --help`).
 - **`larpinstaller`** — Step-by-step TUI installer for Larp Linux (auto/manual disk layout, automatic Limine UEFI/BIOS, auto GPU drivers, mirror benchmark, `larp-live-menu`).
 - **`larp-drivers`** — Automatic GPU detection & driver manager (`sudo larp-drivers`).
 - **`larp-wallpapers`** — Official Larp Linux wallpaper collection (`/usr/share/backgrounds/larplinux/`).

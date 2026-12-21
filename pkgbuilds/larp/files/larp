@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""
+larp — 3D rotating half-block ASCII/Unicode animation for Larp Linux.
+  larp         -> spins LARP!
+  larp --yes   -> spins YES!
+  larp --333   -> spins 333
+  larp --help  -> shows usage & controls
+"""
+
+import argparse
+import curses
+import math
+import sys
+import time
+
+ART_PRESETS: dict[str, list[str]] = {
+    "larp": [
+        "███        ██████    ███████▄   ███████▄   ███",
+        "███       ███▀▀███   ███  ▀███  ███  ▀███  ███",
+        "███      ███▀  ▀███  ███   ███  ███   ███  ███",
+        "███      ███    ███  ███████▀   ███████▀   ███",
+        "███      ██████████  ███▀███▄   ███        ▀▀▀",
+        "███      ███    ███  ███  ▀███  ███        ▄▄▄",
+        "███████  ███    ███  ███   ███  ███        ███",
+    ],
+    "yes": [
+        "███    ███  █████████  ▄███████▄   ███",
+        "███    ███  ███▀▀▀▀▀▀  ███▀▀▀███   ███",
+        " ███  ███   ███        ▀███▄▄      ███",
+        "  ██████    ███████     ▀▀█████▄   ███",
+        "   ███      ███            ▀▀███   ▀▀▀",
+        "   ███      ███▄▄▄▄▄▄  ███▄▄▄███   ▄▄▄",
+        "   ███      █████████  ▀███████▀   ███",
+    ],
+    "333": [
+        "▄███████▄    ▄███████▄    ▄███████▄",
+        "███▀▀▀███    ███▀▀▀███    ███▀▀▀███",
+        "      ███          ███          ███",
+        "  ▄█████▀      ▄█████▀      ▄█████▀",
+        "      ███          ███          ███",
+        "███▄▄▄███    ███▄▄▄███    ███▄▄▄███",
+        "▀███████▀    ▀███████▀    ▀███████▀",
+    ],
+}
+
+
+def _unpack_halfblocks(lines: list[str]) -> list[list[bool]]:
+    width = max(len(ln) for ln in lines)
+    pixels: list[list[bool]] = []
+    for ln in lines:
+        padded = ln.ljust(width)
+        top_row: list[bool] = []
+        bot_row: list[bool] = []
+        for ch in padded:
+            if ch == "█":
+                top_row.append(True)
+                bot_row.append(True)
+            elif ch == "▀":
+                top_row.append(True)
+                bot_row.append(False)
+            elif ch == "▄":
+                top_row.append(False)
+                bot_row.append(True)
+            else:
+                top_row.append(False)
+                bot_row.append(False)
+        pixels.append(top_row)
+        pixels.append(bot_row)
+    return pixels
+
+
+def _safe_addstr(win, y: int, x: int, text: str, attr: int = 0) -> None:
+    h, w = win.getmaxyx()
+    if y < 0 or y >= h or x >= w:
+        return
+    if x < 0:
+        text = text[-x:]
+        x = 0
+    max_len = w - x - 1
+    if max_len <= 0:
+        return
+    try:
+        win.addstr(y, x, text[:max_len], attr)
+    except curses.error:
+        pass
+
+
+def _run_animation(stdscr, preset_name: str, speed: float) -> None:
+    curses.curs_set(0)
+    stdscr.nodelay(True)
+    curses.start_color()
+    curses.use_default_colors()
+
+    face_color = curses.COLOR_RED
+    side_color = curses.COLOR_WHITE
+    dim_color = curses.COLOR_WHITE
+    if curses.COLORS >= 256:
+        face_color = 203 if preset_name != "larp" else 210
+        dim_color = 244
+        if curses.can_change_color() and preset_name == "larp":
+            try:
+                curses.init_color(210, 949, 455, 533)  # #f27488 Larp Linux coral pink
+            except curses.error:
+                pass
+
+    curses.init_pair(1, face_color, -1)
+    curses.init_pair(2, side_color, -1)
+    curses.init_pair(3, dim_color, -1)
+
+    face_attr = curses.color_pair(1) | curses.A_BOLD
+    side_attr = curses.color_pair(2)
+    edge_attr = curses.color_pair(3)
+
+    pixels = _unpack_halfblocks(ART_PRESETS[preset_name])
+    points = [(r, c) for r, row in enumerate(pixels) for c, on in enumerate(row) if on]
+    rows = len(pixels)
+    cols = len(pixels[0])
+    pix_w = cols + 10
+    pix_h = rows + 2
+    half_c = (cols - 1) / 2.0
+    half_r = (rows - 1) / 2.0
+    depth_layers = (-1.8, -0.9, 0.0, 0.9, 1.8)
+
+    angle = 0.0
+    paused = False
+    hint = "q / Esc / Ctrl+C - выход  •  Space - пауза  •  +/- скорость"
+
+    while True:
+        key = stdscr.getch()
+        if key in (ord("q"), ord("Q"), 27):
+            return
+        elif key == ord(" "):
+            paused = not paused
+        elif key in (ord("+"), ord("=")):
+            speed = min(0.5, speed + 0.03)
+        elif key in (ord("-"), ord("_")):
+            speed = max(0.02, speed - 0.03)
+
+        stdscr.erase()
+        h, w = stdscr.getmaxyx()
+        cy = h // 2
+        cx = w // 2
+
+        zbuf = [[-1e9] * pix_w for _ in range(pix_h)]
+        pbuf = [[0] * pix_w for _ in range(pix_h)]
+
+        cos_a = math.cos(angle)
+        sin_a = math.sin(angle)
+        y_bob = math.sin(angle * 2.0) * 0.5
+
+        for r, c in points:
+            lx = c - half_c
+            ly = r - half_r + y_bob
+            for idx, lz in enumerate(depth_layers):
+                rx = lx * cos_a + lz * sin_a
+                rz = -lx * sin_a + lz * cos_a
+                persp = 64.0 / (64.0 - rz * 0.65)
+                px = int(round(rx * persp + pix_w / 2.0))
+                py = int(round(ly * persp + pix_h / 2.0))
+                if 0 <= px < pix_w and 0 <= py < pix_h:
+                    if rz > zbuf[py][px]:
+                        zbuf[py][px] = rz
+                        pbuf[py][px] = 2 if idx in (0, len(depth_layers) - 1) else 1
+
+        out_rows = pix_h // 2
+        start_y = cy - out_rows // 2
+        start_x = cx - pix_w // 2
+
+        for row_idx in range(out_rows):
+            y_top = row_idx * 2
+            y_bot = y_top + 1
+            for x in range(pix_w):
+                t = pbuf[y_top][x]
+                b = pbuf[y_bot][x]
+                if t == 0 and b == 0:
+                    continue
+                ch = "█" if (t > 0 and b > 0) else ("▀" if t > 0 else "▄")
+                attr = face_attr if (t == 2 or b == 2) else (side_attr if abs(cos_a) < 0.25 else edge_attr)
+                _safe_addstr(stdscr, start_y + row_idx, start_x + x, ch, attr)
+
+        _safe_addstr(stdscr, h - 2, max(2, (w - len(hint)) // 2), hint, edge_attr)
+        stdscr.refresh()
+
+        if not paused:
+            angle += speed
+        time.sleep(0.04)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="larp",
+        description="Larp Linux 3D консольная анимация (крутящийся логотип в терминале / TTY).",
+        epilog=(
+            "Примеры:\n"
+            "  larp             Крутящаяся надпись LARP! (по умолчанию)\n"
+            "  larp --yes       Крутящаяся надпись YES!\n"
+            "  larp --333       Крутящиеся три тройки 333\n"
+            "  larp --speed 0.2 Изменить скорость вращения\n\n"
+            "Управление: Space (пауза), +/- (скорость), q / Esc / Ctrl+C (выход)."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--yes", action="store_true", help="Крутить надпись YES!")
+    mode.add_argument("--333", dest="triple3", action="store_true", help="Крутить три тройки 333")
+    parser.add_argument("--speed", type=float, default=0.12, metavar="NUM", help="Скорость вращения (по умолчанию 0.12)")
+    args = parser.parse_args()
+
+    if not sys.stdout.isatty():
+        print("Ошибка: larp нужно запускать в интерактивном терминале.")
+        sys.exit(1)
+
+    preset = "yes" if args.yes else ("333" if args.triple3 else "larp")
+    try:
+        curses.wrapper(_run_animation, preset, max(0.02, min(0.5, args.speed)))
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
