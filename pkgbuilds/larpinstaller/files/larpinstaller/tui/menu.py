@@ -7,7 +7,6 @@ import textwrap
 import threading
 import time
 
-from .. import __version__
 from ..config import (
     ALL_LOCALES,
     ALL_TIMEZONES,
@@ -25,7 +24,6 @@ from ..lib.sys_utils import detect_hardware_steps, is_root, is_uefi
 from .anim import draw_spinning_larp
 from .art import (
     ART_CLOCK,
-    ART_DESKTOP,
     ART_DISK,
     ART_GLOBE,
     ART_GPU,
@@ -48,7 +46,6 @@ from .widgets import (
     C_OK,
     C_WARN,
     GLASSES_ART,
-    LOGO_SMALL,
     draw_box,
     init_colors,
     mask_pw,
@@ -59,7 +56,7 @@ from .widgets import (
     safe_addstr,
 )
 
-TOTAL_STEPS = 11  # Steps 1..10 config + Step 11 review & install
+TOTAL_STEPS = 10
 
 
 # ---------------------------------------------------------------------------
@@ -253,26 +250,11 @@ def draw_wizard_chrome(
         stdscr.refresh()
         return (2, 2, max(1, h - 4), max(10, w - 4))
 
-    # Top Header (height 5)
-    header_h = 5
+    header_h = 3
     mode_tag = "DEMO" if cfg.demo_mode else ("UEFI" if is_uefi() else "BIOS")
-    draw_box(
-        stdscr, 0, 1, header_h, w - 2,
-        title=f"larpinstaller v{__version__} [{mode_tag}]",
-        border_attr=curses.color_pair(C_ACCENT),
-        title_attr=curses.color_pair(C_ACCENT) | curses.A_BOLD,
-    )
-
-    for i, line in enumerate(LOGO_SMALL):
-        safe_addstr(stdscr, 1 + i, 4, line, curses.color_pair(C_ACCENT) | curses.A_BOLD)
-    safe_addstr(stdscr, 3, 4, tr(lang, "subtitle"), curses.color_pair(C_DIM))
-
-    # Step progress indicator on top-right
-    step_label = f"{tr(lang, 'w_step')} {step_num} {tr(lang, 'w_of')} {TOTAL_STEPS}"
-    dots = " ".join("■" if i <= step_num else "·" for i in range(1, TOTAL_STEPS + 1))
-    if w >= 80:
-        safe_addstr(stdscr, 1, w - len(step_label) - 4, step_label, curses.color_pair(C_HEADER) | curses.A_BOLD)
-        safe_addstr(stdscr, 2, w - len(dots) - 4, dots, curses.color_pair(C_ACCENT))
+    status = f"{mode_tag}  ·  {tr(lang, 'w_step')} {step_num}/{TOTAL_STEPS}"
+    safe_addstr(stdscr, 1, 3, "Larp Linux", curses.color_pair(C_ACCENT) | curses.A_BOLD)
+    safe_addstr(stdscr, 1, w - len(status) - 3, status, curses.color_pair(C_DIM))
 
     body_top = header_h
     body_h = h - header_h - 2
@@ -286,9 +268,7 @@ def draw_wizard_chrome(
         # Left Showcase Panel: Big Pixel/Dot Icon + Description
         draw_box(
             stdscr, body_top, 1, body_h, left_w,
-            title=f"{step_num:02d} • {step_title}",
             border_attr=curses.color_pair(C_DIM),
-            title_attr=curses.color_pair(C_ACCENT) | curses.A_BOLD,
         )
 
         inner_left_w = left_w - 4
@@ -321,15 +301,14 @@ def draw_wizard_chrome(
     else:
         draw_box(
             stdscr, body_top, 1, body_h, w - 2,
-            title=f"[{step_num}/{TOTAL_STEPS}] {step_title}",
+            title=step_title,
             border_attr=curses.color_pair(C_ACCENT),
             title_attr=curses.color_pair(C_HEADER) | curses.A_BOLD,
         )
         content_rect = (body_top + 1, 3, body_h - 2, w - 6)
 
     # Bottom footer
-    full_footer = f" {footer_hint}" + ("  •  [DEMO]" if cfg.demo_mode else "")
-    safe_addstr(stdscr, h - 1, 2, full_footer[: w - 4], curses.color_pair(C_DIM))
+    safe_addstr(stdscr, h - 1, 3, footer_hint[: w - 6], curses.color_pair(C_DIM))
     return content_rect
 
 
@@ -530,7 +509,7 @@ def step_single_choice(
                 row += 1
             row += 1
 
-        option_heights = [3 if sub else 2 for _, _, sub in options]
+        option_heights = [2 if sub else 1 for _, _, sub in options]
         available_rows = max(1, cy + ch - 1 - row)
         start = idx
         used_rows = option_heights[idx]
@@ -831,15 +810,11 @@ def step_kernels(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> str:
 def step_gpu(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> str:
     lang = cfg.ui_lang
     info = [
-        f"• GPU: {', '.join(gpu_plan.gpus) if gpu_plan.gpus else 'Generic VGA'}",
-        f"• Plan: {gpu_plan.summary(lang)}",
-        f"• pacman: {', '.join(gpu_plan.pacman_packages[:6]) + ('...' if len(gpu_plan.pacman_packages) > 6 else '') if gpu_plan.pacman_packages else 'mesa'}",
-        f"• paru (AUR): {', '.join(gpu_plan.aur_packages) if gpu_plan.aur_packages else '-'}",
-        f"• Early KMS: {' '.join(gpu_plan.early_kms_modules) if gpu_plan.early_kms_modules else '-'}",
+        f"• {gpu}" for gpu in gpu_plan.gpus
     ]
     nav, choice = step_single_choice(
-        stdscr, cfg, 8,
-        tr(lang, "m_gpu"), tr(lang, "w_s8_desc"),
+        stdscr, cfg, 7,
+        tr(lang, "m_gpu"), tr(lang, "w_s7_desc"),
         ART_GPU,
         [
             ("auto", tr(lang, "gpu_auto"), gpu_plan.summary(lang)),
@@ -865,7 +840,7 @@ def step_network_and_host(stdscr, cfg: InstallConfig) -> str:
             ("next",     tr(lang, "w_net_next"), ""),
         ]
         cy, cx, ch, cw = draw_wizard_chrome(
-            stdscr, cfg, 9, f"{tr(lang, 'm_network')} & {tr(lang, 'm_hostname')}", tr(lang, "w_s9_desc"),
+            stdscr, cfg, 8, f"{tr(lang, 'm_network')} & {tr(lang, 'm_hostname')}", tr(lang, "w_s8_desc"),
             ART_NETWORK, tr(lang, "w_user_hint"), art_color=C_CYAN,
         )
 
@@ -910,7 +885,7 @@ def step_network_and_host(stdscr, cfg: InstallConfig) -> str:
 
 
 def step_root_and_user(stdscr, cfg: InstallConfig) -> str:
-    """Step 10: Mandatory Root Password + Sudo User Creation with big pixel USER art!"""
+    """Step 9: Mandatory Root Password + Sudo User Creation with big pixel USER art!"""
     lang = cfg.ui_lang
     idx = 0
     warn_msg = ""
@@ -925,7 +900,7 @@ def step_root_and_user(stdscr, cfg: InstallConfig) -> str:
         ]
 
         cy, cx, ch, cw = draw_wizard_chrome(
-            stdscr, cfg, 10, f"Root & {tr(lang, 'm_user')}", tr(lang, "w_s10_desc"),
+            stdscr, cfg, 9, f"Root & {tr(lang, 'm_user')}", tr(lang, "w_s9_desc"),
             ART_USER, tr(lang, "w_user_hint"), art_color=C_ACCENT,
         )
 
@@ -992,69 +967,64 @@ def step_root_and_user(stdscr, cfg: InstallConfig) -> str:
 
 
 def step_summary_and_confirm(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> tuple[str, int]:
-    """Step 11: Full summary & install trigger, or jump back to edit any step."""
+    """Step 10: Full summary & install trigger, or jump back to edit any step."""
     lang = cfg.ui_lang
     actions = [
-        ("install", tr(lang, "m_install"), tr(lang, "m_install_desc_demo") if cfg.demo_mode else tr(lang, "m_install_desc_real")),
-        ("edit",    tr(lang, "w_review_edit"), ""),
-        ("quit",    tr(lang, "m_quit"), tr(lang, "m_quit_desc")),
+        ("install", tr(lang, "m_install")),
+        ("edit", tr(lang, "w_review_edit")),
+        ("quit", tr(lang, "m_quit")),
     ]
     idx = 0
+    scroll = 0
 
     while True:
         cy, cx, ch, cw = draw_wizard_chrome(
-            stdscr, cfg, 11, tr(lang, "w_s11_title"), tr(lang, "w_s11_desc"),
-            ART_SUMMARY, tr(lang, "w_select_hint"), art_color=C_OK,
+            stdscr, cfg, TOTAL_STEPS, tr(lang, "w_s10_title"), tr(lang, "w_s10_desc"),
+            ART_SUMMARY, tr(lang, "w_review_hint"), art_color=C_OK,
         )
 
         kbd_str = ",".join(cfg.keyboard_layouts)
         if len(cfg.keyboard_layouts) > 1 and cfg.keyboard_toggle:
             kbd_str += f" ({format_toggle_label(cfg.keyboard_toggle, lang)})"
 
-        wm_labels = {
-            "i3": tr(lang, "s_desktop_i3"),
-            "bspwm": "bspwm (X11) • bspwm-larp-config + SDDM",
-            "awesome": "AwesomeWM (X11) • awesome-larp-config + SDDM",
-            "hyprland": "Hyprland (Wayland) • hyprland-larp-config + SDDM",
-            "sway": "Sway (Wayland) • sway-larp-config + SDDM",
-            "niri": "Niri (Wayland) • niri-larp-config + SDDM",
-        }
-        desktop_s = wm_labels.get(cfg.desktop, tr(lang, "s_profile_val"))
         gpu_s = gpu_plan.summary(lang) if cfg.gpu_drivers == "auto" else tr(lang, "s_gpu_skip")
-        disk_s = (
-            f"{cfg.disk} (manual: {cfg.manual_boot_part}/{cfg.manual_root_part}, {cfg.filesystem})"
-            if cfg.partition_mode == "manual"
-            else f"{cfg.disk} (auto GPT, {cfg.filesystem}" + (" + ZRAM)" if cfg.swap_zram else ")")
-        )
+        disk_mode = tr(lang, "s_disk_manual") if cfg.partition_mode == "manual" else "GPT"
+        disk_s = " · ".join((cfg.disk, disk_mode, cfg.filesystem))
+        if cfg.swap_zram:
+            disk_s += " + ZRAM"
 
-        summary_rows = [
-            (tr(lang, "s_locale"),   cfg.locale),
-            (tr(lang, "s_keyboard"), kbd_str),
-            (tr(lang, "s_tz"),       cfg.timezone),
-            (tr(lang, "s_mirrors"),  ", ".join(cfg.mirrors)),
-            (tr(lang, "s_disk"),     disk_s),
+        summary_rows = [(tr(lang, "s_disk"), disk_s)]
+        if cfg.partition_mode == "manual":
+            summary_rows.append(("Boot / Root", f"{cfg.manual_boot_part} / {cfg.manual_root_part}"))
+        summary_rows.extend([
             (tr(lang, "s_kernels"),  ", ".join(cfg.kernels)),
-            (tr(lang, "s_profile"),  desktop_s),
+        ])
+        summary_rows.append((tr(lang, "s_apps"), "paru"))
+        summary_rows.extend([
             (tr(lang, "s_gpu"),      gpu_s),
-            (tr(lang, "s_net"),      f"{cfg.network}  •  {cfg.hostname}"),
-            (tr(lang, "s_user"),     f"{cfg.username} (sudo +)  •  Root +"),
-        ]
+            (tr(lang, "s_user"),     f"{cfg.username}@{cfg.hostname} (sudo)"),
+            (tr(lang, "s_locale"),   f"{cfg.locale} · {cfg.timezone}"),
+            (tr(lang, "s_keyboard"), kbd_str),
+            (tr(lang, "s_net"),      cfg.network),
+            (tr(lang, "s_mirrors"),  ", ".join(cfg.mirrors)),
+        ])
 
-        r = cy + 1
-        max_sum_row = cy + ch - 6
-        for k, v in summary_rows:
-            if r >= max_sum_row:
-                break
-            safe_addstr(stdscr, r, cx, f"  {k:<11}: ", curses.color_pair(C_DIM))
-            safe_addstr(stdscr, r, cx + 15, v[: cw - 15], curses.color_pair(C_NORMAL))
+        r = cy
+        max_sum_row = cy + ch - len(actions) - 1
+        visible_rows = max(1, max_sum_row - r)
+        scroll = min(scroll, max(0, len(summary_rows) - visible_rows))
+        label_width = max(len(label) for label, _ in summary_rows) + 2
+        for k, v in summary_rows[scroll : scroll + visible_rows]:
+            safe_addstr(stdscr, r, cx + 1, k, curses.color_pair(C_DIM))
+            safe_addstr(stdscr, r, cx + label_width, v[: cw - label_width], curses.color_pair(C_NORMAL))
             r += 1
 
         safe_addstr(stdscr, max_sum_row, cx, "─" * cw, curses.color_pair(C_DIM))
         act_row = max_sum_row + 1
-        for i, (aid, label, sub) in enumerate(actions):
+        for i, (aid, label) in enumerate(actions):
             if act_row + i >= cy + ch:
                 break
-            line = f"  {label:<26} {sub}"[:cw].ljust(cw)
+            line = f"  {label}"[:cw].ljust(cw)
             if i == idx:
                 safe_addstr(stdscr, act_row + i, cx, line, curses.color_pair(C_ACCENT_INV) | curses.A_BOLD)
             else:
@@ -1067,14 +1037,18 @@ def step_summary_and_confirm(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> t
             idx = (idx - 1) % len(actions)
         elif key in (curses.KEY_DOWN, ord("j")):
             idx = (idx + 1) % len(actions)
+        elif key == curses.KEY_PPAGE:
+            scroll = max(0, scroll - visible_rows)
+        elif key == curses.KEY_NPAGE:
+            scroll += visible_rows
         elif key == 27:
-            return "back", 10
+            return "back", TOTAL_STEPS - 1
         elif key in (10, 13, curses.KEY_ENTER):
             act = actions[idx][0]
             if act == "install":
-                return "install", 11
+                return "install", TOTAL_STEPS
             elif act == "quit":
-                return "quit", 11
+                return "quit", TOTAL_STEPS
             elif act == "edit":
                 step_choices = [
                     ("1",  f"01 • {tr(lang, 'm_locale')}"),
@@ -1083,10 +1057,9 @@ def step_summary_and_confirm(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> t
                     ("4",  f"04 • {tr(lang, 'm_mirrors')}"),
                     ("5",  f"05 • {tr(lang, 'm_disk')}"),
                     ("6",  f"06 • {tr(lang, 'm_kernels')}"),
-                    ("7",  f"07 • {tr(lang, 'm_desktop')}"),
-                    ("8",  f"08 • {tr(lang, 'm_gpu')}"),
-                    ("9",  f"09 • {tr(lang, 'm_network')} & {tr(lang, 'm_hostname')}"),
-                    ("10", f"10 • Root & {tr(lang, 'm_user')}"),
+                    ("7",  f"07 • {tr(lang, 'm_gpu')}"),
+                    ("8",  f"08 • {tr(lang, 'm_network')} & {tr(lang, 'm_hostname')}"),
+                    ("9",  f"09 • Root & {tr(lang, 'm_user')}"),
                 ]
                 chosen = modal_select_single(stdscr, tr(lang, "w_jump_title"), step_choices, "1", lang=lang)
                 return "jump", int(chosen)
@@ -1102,7 +1075,7 @@ _INSTALL_STAGES_RU = [
     (26, "Установка пакетов"),
     (54, "Система, локаль и звук"),
     (72, "Root и пользователь"),
-    (78, "Настройка paru и репо"),
+    (78, "Настройка репозиториев"),
     (84, "Драйверы видеокарты"),
     (90, "Ядро, ZRAM и Limine"),
 ]
@@ -1113,7 +1086,7 @@ _INSTALL_STAGES_EN = [
     (26, "Installing packages"),
     (54, "System, locale & audio"),
     (72, "Root & sudo user"),
-    (78, "Configuring paru & repo"),
+    (78, "Configuring repositories"),
     (84, "GPU drivers"),
     (90, "Kernel, ZRAM & Limine"),
 ]
@@ -1201,32 +1174,13 @@ def _draw_install_progress(
         stdscr.refresh()
         return
 
-    # --- Clean Minimalist Installation View (default) ---
-    safe_addstr(stdscr, 2, max(4, w - len(timer_str) - 4), timer_str, curses.color_pair(C_ACCENT) | curses.A_BOLD)
-    if cfg.demo_mode:
-        safe_addstr(stdscr, 2, 4, "DEMO", curses.color_pair(C_WARN) | curses.A_BOLD)
-
     stages = _INSTALL_STAGES_RU if lang == "ru" else _INSTALL_STAGES_EN
-    active_idx = 0
-    for idx, (thresh, _) in enumerate(stages):
-        if pct_clamped >= thresh:
-            active_idx = idx
-    if pct_clamped >= 100:
-        active_idx = len(stages)
-
-    # Vertical centering for the minimalist block (spinning LARP! + status + bar + 2-col checklist)
-    block_h = 17
-    top_y = max(3, (h - block_h) // 2)
-
-    # 1. Centered 3D spinning LARP!
+    top_y = max(3, (h - 13) // 2)
     draw_spinning_larp(stdscr, top_y + 3, w // 2, angle)
 
-    # 2. Active stage headline + clean 1-line live activity
-    if active_idx < len(stages):
-        stage_title = stages[active_idx][1]
-    else:
-        stage_title = "Установка завершена!" if lang == "ru" else "Installation complete!"
-    headline = f"{stage_title}..." if pct_clamped < 100 else stage_title
+    headline = next((title for threshold, title in reversed(stages) if pct_clamped >= threshold), stages[0][1])
+    if pct_clamped == 100:
+        headline = tr(lang, "done_title")
     safe_addstr(stdscr, top_y + 8, max(4, (w - len(headline)) // 2), headline[: w - 8], curses.color_pair(C_HEADER) | curses.A_BOLD)
 
     activity = _extract_clean_activity(log_lines, stage_msg, lang)
@@ -1235,44 +1189,15 @@ def _draw_install_progress(
         activity = activity[: act_max - 3] + "..."
     safe_addstr(stdscr, top_y + 9, max(4, (w - len(activity)) // 2), activity, curses.color_pair(C_DIM))
 
-    # 3. Centered sleek progress bar with subtle active pulse
-    bar_w = min(56, max(20, w - 22))
+    bar_w = min(56, max(20, w - 24))
     filled = int(bar_w * pct_clamped / 100)
-    rem = bar_w - filled
-    if rem > 0 and pct_clamped < 100:
-        pulse_pos = tick % max(1, min(rem, 8))
-        tail = "░" * pulse_pos + "█" + "░" * (rem - pulse_pos - 1)
-    else:
-        tail = "░" * rem
-    bar_str = f"[{'█' * filled}{tail}] {pct_clamped:3d}%"
+    bar_str = f"[{'█' * filled}{'░' * (bar_w - filled)}] {pct_clamped:3d}%  {mins:02d}:{secs:02d}"
     safe_addstr(stdscr, top_y + 11, max(4, (w - len(bar_str)) // 2), bar_str, curses.color_pair(C_ACCENT) | curses.A_BOLD)
 
-    # 4. Clean 2-column compact 8-stage checklist (4 left, 4 right)
-    grid_y = top_y + 13
-    if grid_y + 4 < h - 2:
-        col_w = min(30, max(22, (w - 14) // 2))
-        total_grid_w = col_w * 2 + 4
-        gx = max(4, (w - total_grid_w) // 2)
-        for i in range(4):
-            for col in range(2):
-                idx = col * 4 + i
-                if idx >= len(stages):
-                    continue
-                _, label = stages[idx]
-                if idx < active_idx:
-                    icon, attr = "[+]", curses.color_pair(C_OK) | curses.A_BOLD
-                elif idx == active_idx:
-                    icon, attr = f"[{spin}]", curses.color_pair(C_ACCENT) | curses.A_BOLD
-                else:
-                    icon, attr = "[ ]", curses.color_pair(C_DIM)
-                px = gx + col * (col_w + 4)
-                safe_addstr(stdscr, grid_y + i, px, f"{icon} {label}"[:col_w], attr)
-
-    # 5. Subtle footer hint
     hint = "L - показать лог установки" if lang == "ru" else "L - show install log"
     if cfg.demo_mode:
         hint += "  •  " + tr(lang, "inst_abort_hint")
-    safe_addstr(stdscr, h - 2, max(4, (w - len(hint)) // 2), hint, curses.color_pair(C_DIM))
+    safe_addstr(stdscr, h - 3, max(4, (w - len(hint)) // 2), hint, curses.color_pair(C_DIM))
     stdscr.refresh()
 
 
@@ -1369,11 +1294,11 @@ def run_install_flow(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> None:
             (8,   f"[mirrors]  reflector: Arch mirrors ({mirrors_str}) + core/extra/multilib/larprepo..."),
             (18,  disk_msg),
             (28,  "[disk]     Mounting partitions to /mnt (DEMO)..."),
-            (42,  f"[pacstrap] Installing base, PipeWire, fonts, kernels ({kernels_str})" + (f" + {cfg.desktop}-larp-config..." if cfg.desktop != "console" else "...")),
+            (42,  f"[pacstrap] Installing base, PipeWire, fonts, kernels ({kernels_str})" + "..."),
             (54,  "[fstab]    Generating /etc/fstab" + (" + ZRAM..." if cfg.swap_zram else "...")),
             (64,  f"[locale]   Locale {cfg.locale}, keyboard {','.join(cfg.keyboard_layouts)} [{format_toggle_label(cfg.keyboard_toggle, lang)}]..."),
-            (72,  "[audio]    Enabling PipeWire, WirePlumber, Bluetooth" + (", sddm (Wuthering Waves)" if cfg.desktop != "console" else "") + " & network..."),
-            (80,  f"[users]    Setting root password, sudo user '{cfg.username}' & paru (AUR)..."),
+            (72,  "[audio]    Enabling PipeWire, WirePlumber, Bluetooth & network..."),
+            (80,  f"[users]    Setting root password, sudo user '{cfg.username}' and configuring repositories..."),
             (88,  gpu_msg),
             (94,  "[limine]   Installing Limine (UEFI/BIOS) + Limine.png + Early KMS + zstd initramfs..."),
             (100, "[done]     Larp Linux installation finished! (DEMO VISUAL)"),
@@ -1410,18 +1335,17 @@ def run_install_flow(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> None:
         modal_info(stdscr, tr(lang, "err_root_title"), [tr(lang, "err_root_msg"), "", "• sudo larpinstaller"], danger=True, lang=lang)
         return
 
+    if cfg.partition_mode == "manual":
+        disk_lines = [
+            tr(lang, "warn_wipe_root").format(part=cfg.manual_root_part, fs=cfg.filesystem),
+            tr(lang, "warn_wipe_boot" if cfg.manual_format_boot else "warn_keep_boot").format(part=cfg.manual_boot_part),
+        ]
+    else:
+        disk_lines = [tr(lang, "warn_wipe_disk").format(disk=cfg.disk, fs=cfg.filesystem)]
+
     confirm = modal_info(
         stdscr, tr(lang, "warn_wipe_title"),
-        [
-            tr(lang, "warn_wipe_1"),
-            "",
-            f"• {tr(lang, 's_disk')}: {cfg.disk} ({cfg.partition_mode} / {cfg.filesystem})",
-            f"• {tr(lang, 's_kernels')}: {', '.join(cfg.kernels)}",
-            f"• {tr(lang, 's_gpu')}: {gpu_plan.summary(lang) if cfg.gpu_drivers == 'auto' else tr(lang, 's_gpu_skip')}",
-            f"• {tr(lang, 's_user')}: {cfg.username}@{cfg.hostname} (sudo)",
-            "",
-            tr(lang, "warn_wipe_confirm"),
-        ],
+        disk_lines,
         confirm_mode=True, danger=True, lang=lang,
     )
     if not confirm:
@@ -1437,6 +1361,7 @@ def run_install_flow(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> None:
         "logs": [],
         "done": False,
         "error": None,
+        "failure_log": None,
     }
 
     def on_log(line: str) -> None:
@@ -1451,12 +1376,14 @@ def run_install_flow(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> None:
             state["msg"] = msg
 
     def _worker() -> None:
+        installer = None
         try:
             installer = LarpInstaller(cfg, log=on_log, progress=on_progress)
             installer.run()
         except Exception as exc:
             with lock:
                 state["error"] = exc
+                state["failure_log"] = installer.failure_log if installer is not None else None
         finally:
             with lock:
                 state["done"] = True
@@ -1480,6 +1407,7 @@ def run_install_flow(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> None:
                 logs_snap = list(state["logs"])
                 done = state["done"]
                 err = state["error"]
+                failure_log = state["failure_log"]
 
             if tick % 25 == 0:
                 stdscr.touchwin()
@@ -1501,7 +1429,10 @@ def run_install_flow(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> None:
         subprocess.run(["dmesg", "-n", "4"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
     if err is not None:
-        modal_info(stdscr, tr(lang, "err_inst_title"), [tr(lang, "err_inst_hdr"), "", str(err)], danger=True, lang=lang)
+        lines = [tr(lang, "err_inst_hdr"), "", str(err)]
+        if failure_log is not None:
+            lines.extend(["", tr(lang, "err_inst_log").format(path=failure_log)])
+        modal_info(stdscr, tr(lang, "err_inst_title"), lines, danger=True, lang=lang)
     else:
         _show_completion_screen(stdscr, cfg)
 
@@ -1592,42 +1523,21 @@ def run_tui(demo_mode: bool = False, demo_nvidia: str = "") -> None:
                 step = 5 if nav == "back" else 7
 
             elif step == 7:
-                nav, val = step_single_choice(
-                    stdscr, cfg, 7, tr(lang, "m_desktop"), tr(lang, "w_s7_desc"),
-                    ART_DESKTOP,
-                    [
-                        ("console", tr(lang, "s_profile_val"), tr(lang, "desk_console")),
-                        ("i3", "i3wm · X11", ""),
-                        ("bspwm", "bspwm · X11", ""),
-                        ("awesome", "AwesomeWM · X11", ""),
-                        ("hyprland", "Hyprland · Wayland", ""),
-                        ("sway", "Sway · Wayland", ""),
-                        ("niri", "Niri · Wayland", ""),
-                    ],
-                    cfg.desktop, art_color=C_ACCENT,
-                )
-                if nav == "back":
-                    step = 6
-                else:
-                    cfg.desktop = val
-                    step = 8
+                nav = step_gpu(stdscr, cfg, gpu_plan)
+                step = 6 if nav == "back" else 8
 
             elif step == 8:
-                nav = step_gpu(stdscr, cfg, gpu_plan)
+                nav = step_network_and_host(stdscr, cfg)
                 step = 7 if nav == "back" else 9
 
             elif step == 9:
-                nav = step_network_and_host(stdscr, cfg)
-                step = 8 if nav == "back" else 10
-
-            elif step == 10:
                 nav = step_root_and_user(stdscr, cfg)
-                step = 9 if nav == "back" else 11
+                step = 8 if nav == "back" else TOTAL_STEPS
 
-            elif step == 11:
+            elif step == TOTAL_STEPS:
                 act, target_step = step_summary_and_confirm(stdscr, cfg, gpu_plan)
                 if act == "back":
-                    step = 10
+                    step = target_step
                 elif act == "jump":
                     step = target_step
                 elif act == "quit":

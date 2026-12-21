@@ -2,10 +2,10 @@
 
 from pathlib import Path
 import re
-import shutil
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import Callable, Optional
 
-from ..config import BASE_PACKAGES, DESKTOP_BASE_APPS, LARPREPO_RELEASE_URL, LARPREPO_URL, InstallConfig
+from ..config import BASE_PACKAGES, LARPREPO_RELEASE_URL, LARPREPO_URL, InstallConfig
 from .bootloader import install_limine
 from .disk import generate_fstab, mount_manual_partitions, partition_and_mount, unmount_target
 from .gpu import GpuPlan, build_gpu_plan, configure_gpu_in_chroot
@@ -13,7 +13,6 @@ from .mirrors import configure_mirrors
 from .sys_utils import (
     LogCallback,
     detect_cpu_ucode,
-    find_fastfetch_config,
     is_root,
     run_chroot,
     run_cmd,
@@ -21,26 +20,8 @@ from .sys_utils import (
 
 ProgressCallback = Callable[[int, str], None]
 
-LIVE_REPO_CANDIDATES = [
-    Path("/usr/share/larplinux/repo/x86_64"),
-    Path("/opt/larplinux-repo/x86_64"),
-]
-
-LIVE_FONTS_CANDIDATES = [
-    Path("/usr/share/larplinux/fonts"),
-    Path("/usr/share/fonts"),
-]
-
-
-def enable_pacman_repos(
-    pacman_conf_path: Path,
-    local_repo_dir: Optional[Path] = None,
-    include_larprepo: bool = True,
-) -> None:
-    """
-    Ensure [core], [extra], [multilib], and [larprepo] + Color + ParallelDownloads
-    are enabled in a pacman.conf file, and optionally attach a local repo during pacstrap.
-    """
+def enable_pacman_repos(pacman_conf_path: Path) -> None:
+    """Enable the Arch and Larp repositories in a pacman.conf file."""
     if not pacman_conf_path.is_file():
         return
 
@@ -63,22 +44,13 @@ def enable_pacman_repos(
         txt = txt.rstrip() + "\n\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n"
 
     # Official Larp Linux repo [larprepo] (Server 1: main/$arch, Server 2: GitHub Releases for NVIDIA drivers)
-    if include_larprepo and not re.search(r"^\[larprepo\]\s*$", txt, flags=re.MULTILINE):
+    if not re.search(r"^\[larprepo\]\s*$", txt, flags=re.MULTILINE):
         txt = txt.rstrip() + (
             "\n\n[larprepo]\n"
             "SigLevel = Optional TrustAll\n"
             f"Server = {LARPREPO_URL}\n"
             f"Server = {LARPREPO_RELEASE_URL}\n"
         )
-
-    # Optionally attach Live ISO local repo (e.g., for prebuilt paru)
-    if local_repo_dir and (local_repo_dir / "larplinux.db.tar.gz").is_file():
-        if "[larplinux]" not in txt:
-            txt = txt.rstrip() + (
-                "\n\n[larplinux]\n"
-                "SigLevel = Optional TrustAll\n"
-                f"Server = file://{local_repo_dir}\n"
-            )
 
     pacman_conf_path.write_text(txt, encoding="utf-8")
 
@@ -148,6 +120,7 @@ class LarpInstaller:
         self.target = target_mount
         self._user_log = log or (lambda msg: None)
         self._log_buffer: list[str] = []
+        self.failure_log: Optional[Path] = None
         self.progress = progress or (lambda pct, msg: None)
 
     def log(self, msg: str) -> None:
@@ -158,19 +131,26 @@ class LarpInstaller:
         self.progress(pct, msg)
         self.log(msg)
 
-    def _find_live_repo(self) -> Optional[Path]:
-        for p in LIVE_REPO_CANDIDATES:
-            if (p / "larplinux.db.tar.gz").is_file():
-                return p
-        return None
-
     def _prepare_live_pacman(self) -> None:
-        """Enable core, extra, multilib (+ local repo if present) on the Live ISO before pacstrap."""
-        live_repo = self._find_live_repo()
-        enable_pacman_repos(Path("/etc/pacman.conf"), local_repo_dir=live_repo)
-        run_cmd(["pacman", "-Sy", "--noconfirm"], log=self.log, check=False)
+        enable_pacman_repos(Path("/etc/pacman.conf"))
+        run_cmd(["pacman", "-Sy", "--noconfirm"], log=self.log)
 
-    def _collect_packages(self, ucode: Optional[str], gpu_plan: GpuPlan) -> tuple[list[str], bool]:
+    def _check_packages(self, packages: list[str]) -> None:
+        """Resolve the install transaction with an empty installed-package database."""
+        sync_db = Path(run_cmd(["pacman-conf", "DBPath"]).stdout.strip()) / "sync"
+        with TemporaryDirectory(prefix="larp-pacman-") as db:
+            (Path(db) / "sync").symlink_to(sync_db, target_is_directory=True)
+            result = run_cmd(
+                ["pacman", "--dbpath", db, "-Sp", "--noconfirm", "--print-format", "%n", *packages],
+                check=False,
+            )
+        if result.returncode:
+            self.log(result.stdout.strip())
+            if self.cfg.ui_lang == "ru":
+                raise RuntimeError("Не удалось разрешить пакеты и зависимости до разметки диска.")
+            raise RuntimeError("Could not resolve packages and dependencies before partitioning.")
+
+    def _collect_packages(self, ucode: Optional[str], gpu_plan: GpuPlan) -> list[str]:
         # Put concrete GPU & Vulkan driver packages FIRST so pacman --noconfirm
         # never accidentally picks official nvidia-utils (620.xx) as provider #1!
         pkgs: list[str] = []
@@ -179,10 +159,14 @@ class LarpInstaller:
 
         pkgs.extend(BASE_PACKAGES)
 
-        # Selected kernels + headers (needed for DKMS / NVIDIA)
+        if self.cfg.swap_zram:
+            pkgs.append("zram-generator")
+
+        # Headers are needed when building NVIDIA DKMS modules.
         for k in self.cfg.kernels:
             pkgs.append(k)
-            pkgs.append(f"{k}-headers")
+            if gpu_plan.nvidia_spec:
+                pkgs.append(f"{k}-headers")
 
         # CPU microcode
         if ucode:
@@ -202,31 +186,7 @@ class LarpInstaller:
         else:
             pkgs.append("iwd")
 
-        # Selected Desktop Environment / Window Manager from [larprepo]
-        wm_pkg_map = {
-            "i3": "i3-larp-config",
-            "bspwm": "bspwm-larp-config",
-            "awesome": "awesome-larp-config",
-            "hyprland": "hyprland-larp-config",
-            "sway": "sway-larp-config",
-            "niri": "niri-larp-config",
-        }
-        if self.cfg.desktop in wm_pkg_map:
-            pkgs.extend([wm_pkg_map[self.cfg.desktop], "sddm", "larp-sddm-theme"])
-            pkgs.extend(DESKTOP_BASE_APPS)
-
-        # Include paru directly via pacman if present in configured repos
-        paru_from_repo = False
-        if run_cmd(["pacman", "-Si", "paru"], check=False).returncode == 0:
-            pkgs.append("paru")
-            paru_from_repo = True
-        elif run_cmd(["pacman", "-Si", "paru-bin"], check=False).returncode == 0:
-            pkgs.append("paru-bin")
-            paru_from_repo = True
-
-        seen: set[str] = set()
-        deduped = [p for p in pkgs if not (p in seen or seen.add(p))]
-        return deduped, paru_from_repo
+        return list(dict.fromkeys(pkgs))
 
     def _configure_locale_time_and_keyboard(self) -> None:
         target = Path(self.target)
@@ -265,7 +225,7 @@ class LarpInstaller:
             encoding="utf-8",
         )
 
-        # 4. X11 & Wayland keyboard layouts + toggle shortcut (ready for future WM/DE!)
+        # Defaults for graphical sessions added after installation.
         layouts_csv = ",".join(self.cfg.keyboard_layouts) or "us"
         toggle_opt = self.cfg.keyboard_toggle
 
@@ -289,59 +249,8 @@ class LarpInstaller:
         existing_env = env_path.read_text(encoding="utf-8") if env_path.is_file() else ""
         env_path.write_text((existing_env.rstrip() + "\n" + "\n".join(env_lines) + "\n").lstrip(), encoding="utf-8")
 
-        # 5. Patch Wayland WM configs (Hyprland, Sway, Niri) in /etc/skel so chosen keyboard
-        #    layouts & toggle shortcut apply directly inside Wayland compositors too!
-        effective_opts = toggle_opt if len(self.cfg.keyboard_layouts) > 1 else ""
-        self._patch_wayland_keyboard_configs(target, layouts_csv, effective_opts)
-
-    def _patch_wayland_keyboard_configs(self, target: Path, layouts_csv: str, toggle_opt: str) -> None:
-        """Apply chosen XKB layout & toggle option to Wayland WM configs in /etc/skel."""
-        skel_cfg = target / "etc" / "skel" / ".config"
-
-        # Hyprland (hyprland.lua)
-        hypr_lua = skel_cfg / "hypr" / "hyprland.lua"
-        if hypr_lua.is_file():
-            txt = hypr_lua.read_text(encoding="utf-8")
-            txt = re.sub(r'kb_layout\s*=\s*[^\n]+', f'kb_layout    = os.getenv("XKB_DEFAULT_LAYOUT") or "{layouts_csv}",', txt)
-            txt = re.sub(r'kb_options\s*=\s*[^\n]+', f'kb_options   = os.getenv("XKB_DEFAULT_OPTIONS") or "{toggle_opt}",', txt)
-            hypr_lua.write_text(txt, encoding="utf-8")
-
-        # Sway (sway/config)
-        sway_cfg = skel_cfg / "sway" / "config"
-        if sway_cfg.is_file():
-            txt = sway_cfg.read_text(encoding="utf-8")
-            txt = re.sub(r'xkb_layout\s+"[^"]*"', f'xkb_layout "{layouts_csv}"', txt)
-            txt = re.sub(r'xkb_options\s+"[^"]*"', f'xkb_options "{toggle_opt}"', txt)
-            sway_cfg.write_text(txt, encoding="utf-8")
-
-        # Niri (niri/config.kdl)
-        niri_cfg = skel_cfg / "niri" / "config.kdl"
-        if niri_cfg.is_file():
-            txt = niri_cfg.read_text(encoding="utf-8")
-            txt = re.sub(r'(\bxkb\s*\{[^}]*\blayout\s+)"[^"]*"', rf'\1"{layouts_csv}"', txt, flags=re.DOTALL)
-            txt = re.sub(r'(\bxkb\s*\{[^}]*\boptions\s+)"[^"]*"', rf'\1"{toggle_opt}"', txt, flags=re.DOTALL)
-            niri_cfg.write_text(txt, encoding="utf-8")
-
-    def _configure_fonts_and_initramfs(self) -> None:
-        """
-        Copy any custom fonts from Live ISO into target system, refresh fontconfig cache,
-        and inject keymap+consolefont hooks into mkinitcpio.conf (like archinstall)
-        so console fonts load immediately at boot right after Limine.
-        """
-        target = Path(self.target)
-
-        # Copy custom Larp Linux fonts from Live ISO if bundled
-        custom_fonts_src = Path("/usr/share/larplinux/fonts")
-        if custom_fonts_src.is_dir():
-            dest_fonts = target / "usr" / "local" / "share" / "fonts" / "larplinux"
-            dest_fonts.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(custom_fonts_src, dest_fonts, dirs_exist_ok=True)
-
-        # Refresh system font cache inside chroot
-        run_chroot(self.target, ["fc-cache", "-fv"], log=self.log, check=False)
-
-        # Enable early-boot consolefont + keymap in mkinitcpio and rebuild initramfs
-        inject_mkinitcpio_hooks(target / "etc" / "mkinitcpio.conf")
+    def _configure_initramfs(self) -> None:
+        inject_mkinitcpio_hooks(Path(self.target) / "etc" / "mkinitcpio.conf")
         run_chroot(self.target, ["mkinitcpio", "-P"], log=self.log)
 
     def _configure_hostname_network_and_audio(self) -> None:
@@ -371,14 +280,6 @@ class LarpInstaller:
             log=self.log,
             check=False,
         )
-
-        # Graphical Display Manager (SDDM + Wuthering Waves theme) if a desktop/WM was selected
-        if self.cfg.desktop != "console":
-            run_chroot(self.target, ["systemctl", "enable", "sddm.service"], log=self.log, check=False)
-            env_file = target / "etc" / "environment"
-            env_txt = env_file.read_text(encoding="utf-8") if env_file.is_file() else ""
-            if "QT_QPA_PLATFORMTHEME" not in env_txt:
-                env_file.write_text(env_txt.rstrip() + "\nQT_QPA_PLATFORMTHEME=qt6ct\n", encoding="utf-8")
 
     def _configure_users(self) -> None:
         target = Path(self.target)
@@ -412,47 +313,12 @@ class LarpInstaller:
         sudoers_dropin.write_text("%wheel ALL=(ALL:ALL) ALL\n", encoding="utf-8")
         sudoers_dropin.chmod(0o440)
 
-    def _configure_pacman_and_paru(self, paru_already_installed: bool) -> None:
-        """Enable core, extra, multilib on target system and ensure paru is installed & configured."""
+    def _configure_pacman(self) -> None:
+        """Enable Arch and Larp repositories on the installed system."""
         target = Path(self.target)
 
-        # 1. Enable core, extra, multilib + Color + ParallelDownloads on target system
-        enable_pacman_repos(target / "etc" / "pacman.conf", local_repo_dir=None)
+        enable_pacman_repos(target / "etc" / "pacman.conf")
         run_chroot(self.target, ["pacman", "--disable-sandbox", "-Sy", "--noconfirm"], log=self.log, check=False)
-
-        # 2. If paru was not installed from local Live ISO repo, install paru-bin from AUR in chroot
-        if not paru_already_installed:
-            self.log("[paru] Установка paru-bin из AUR внутри chroot...")
-            tmp_sudo = target / "etc" / "sudoers.d" / "99-larpinstaller-nopasswd"
-            tmp_sudo.write_text(f"{self.cfg.username} ALL=(ALL) NOPASSWD: ALL\n", encoding="utf-8")
-            tmp_sudo.chmod(0o440)
-            try:
-                build_script = (
-                    "set -e; "
-                    "cd /tmp; "
-                    "rm -rf paru-bin; "
-                    "git clone --depth=1 https://aur.archlinux.org/paru-bin.git; "
-                    "cd paru-bin; "
-                    "makepkg -si --noconfirm; "
-                    "cd /tmp && rm -rf paru-bin"
-                )
-                run_chroot(
-                    self.target,
-                    ["su", "-", self.cfg.username, "-c", build_script],
-                    log=self.log,
-                    check=False,
-                )
-            finally:
-                if tmp_sudo.exists():
-                    tmp_sudo.unlink()
-
-        # 3. Configure /etc/paru.conf cleanly
-        paru_conf = target / "etc" / "paru.conf"
-        if paru_conf.is_file():
-            ptxt = paru_conf.read_text(encoding="utf-8")
-            ptxt = ptxt.replace("#BottomUp", "BottomUp")
-            ptxt = ptxt.replace("#SudoLoop", "SudoLoop")
-            paru_conf.write_text(ptxt, encoding="utf-8")
 
     def _configure_zram_and_branding(self) -> None:
         target = Path(self.target)
@@ -524,40 +390,6 @@ class LarpInstaller:
             encoding="utf-8",
         )
 
-        # Fallback: copy larp-gaming helper if package wasn't installed from [larprepo]
-        if not (target / "usr" / "bin" / "larp-gaming").is_file():
-            for gaming_src in (
-                Path("/usr/local/bin/larp-gaming"),
-                Path(__file__).resolve().parents[2] / "bin" / "larp-gaming",
-            ):
-                if gaming_src.is_file():
-                    gaming_dst = target / "usr" / "local" / "bin" / "larp-gaming"
-                    gaming_dst.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(gaming_src, gaming_dst)
-                    gaming_dst.chmod(0o755)
-                    break
-
-        # Copy fastfetch config into /etc/skel and user's home
-        ff_src = find_fastfetch_config()
-        if ff_src:
-            for dest_base in [
-                target / "etc" / "skel" / ".config" / "fastfetch",
-                target / "home" / self.cfg.username / ".config" / "fastfetch",
-            ]:
-                dest_base.parent.mkdir(parents=True, exist_ok=True)
-                if ff_src.is_dir():
-                    shutil.copytree(ff_src, dest_base, dirs_exist_ok=True)
-                else:
-                    dest_base.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(ff_src, dest_base / "config.jsonc")
-
-            run_chroot(
-                self.target,
-                ["chown", "-R", f"{self.cfg.username}:{self.cfg.username}", f"/home/{self.cfg.username}/.config"],
-                log=self.log,
-                check=False,
-            )
-
     def run(self) -> None:
         """Execute the real Larp Linux installation pipeline."""
         if not is_root():
@@ -567,11 +399,58 @@ class LarpInstaller:
         if errors:
             raise ValueError("\n- ".join(errors))
 
-        self._step(5, "[mirrors]  Configuring Arch Linux mirrors & repos (core, extra, multilib)...")
-        configure_mirrors(self.cfg.mirrors, log=self.log)
-        self._prepare_live_pacman()
+        self.failure_log = None
+        try:
+            self._step(5, "[mirrors]  Configuring Arch Linux mirrors & repos (core, extra, multilib)...")
+            configure_mirrors(self.cfg.mirrors, log=self.log)
+            self._prepare_live_pacman()
+
+            ucode = detect_cpu_ucode()
+            gpu_plan = build_gpu_plan() if self.cfg.gpu_drivers == "auto" else GpuPlan()
+            packages = self._collect_packages(ucode, gpu_plan)
+            self._step(10, "[mirrors]  Checking packages and dependencies before partitioning...")
+            self._check_packages(packages)
+
+            try:
+                self._install_to_disk(ucode, gpu_plan, packages)
+            except Exception:
+                try:
+                    unmount_target(self.target, log=self.log)
+                except OSError as cleanup_error:
+                    self.log(f"[cleanup]  Could not unmount {self.target}: {cleanup_error}")
+                raise
+        except Exception as exc:
+            self._save_failure_log(exc)
+            raise
+
+        self._step(100, "[done]     Larp Linux installation completed!")
+
+    def _save_failure_log(self, error: Exception) -> None:
+        self.log(f"[error]    {error}")
+        try:
+            with NamedTemporaryFile(
+                mode="w", encoding="utf-8", prefix="larpinstaller-", suffix=".log", delete=False,
+            ) as log_file:
+                log_file.write("\n".join(self._log_buffer) + "\n")
+            self.failure_log = Path(log_file.name)
+        except OSError as exc:
+            self.log(f"[error]    Could not save installation log: {exc}")
+
+    def _install_to_disk(
+        self, ucode: Optional[str], gpu_plan: GpuPlan, packages: list[str],
+    ) -> None:
+        preserve_efi = self.cfg.partition_mode == "manual" and not self.cfg.manual_format_boot
 
         if self.cfg.partition_mode == "manual":
+            boot_paths = ["limine.conf", "limine", "EFI/limine"]
+            if ucode:
+                boot_paths.append(f"{ucode}.img")
+            for kernel in self.cfg.kernels:
+                boot_paths.extend([
+                    f"vmlinuz-{kernel}",
+                    f"initramfs-{kernel}.img",
+                    f"initramfs-{kernel}-fallback.img",
+                ])
             self._step(15, f"[disk]     Mounting manual partitions ({self.cfg.manual_boot_part}, {self.cfg.manual_root_part})...")
             layout = mount_manual_partitions(
                 disk=self.cfg.disk,
@@ -581,6 +460,7 @@ class LarpInstaller:
                 format_boot=self.cfg.manual_format_boot,
                 mount_point=self.target,
                 log=self.log,
+                boot_paths_to_check=tuple(boot_paths),
             )
         else:
             self._step(15, f"[disk]     Auto-partitioning {self.cfg.disk}...")
@@ -590,10 +470,6 @@ class LarpInstaller:
                 mount_point=self.target,
                 log=self.log,
             )
-
-        ucode = detect_cpu_ucode()
-        gpu_plan = build_gpu_plan() if self.cfg.gpu_drivers == "auto" else GpuPlan()
-        packages, paru_from_repo = self._collect_packages(ucode, gpu_plan)
 
         self._step(26, f"[pacstrap] Installing base, PipeWire, fonts, GPU & kernels ({', '.join(self.cfg.kernels)})...")
         run_cmd(["pacstrap", "-K", self.target, *packages], log=self.log)
@@ -610,17 +486,17 @@ class LarpInstaller:
         self._step(72, f"[users]    Setting root password & creating sudo user '{self.cfg.username}'...")
         self._configure_users()
 
-        self._step(78, "[paru]     Enabling core/extra/multilib/larprepo & configuring paru...")
-        self._configure_pacman_and_paru(paru_already_installed=paru_from_repo)
+        self._step(78, "[pacman]   Enabling core, extra, multilib & larprepo...")
+        self._configure_pacman()
 
         nvidia_ready = False
         if self.cfg.gpu_drivers == "auto":
             self._step(84, f"[gpu]      Auto-configuring GPU drivers: {gpu_plan.summary('en')}...")
             nvidia_ready = configure_gpu_in_chroot(self.target, self.cfg.username, gpu_plan, log=self.log)
 
-        self._step(90, "[fonts]    Installing fonts, tuning systemd/RAM & regenerating initramfs (mkinitcpio -P)...")
+        self._step(90, "[fonts]    Configuring system settings and regenerating initramfs (mkinitcpio -P)...")
         self._configure_zram_and_branding()
-        self._configure_fonts_and_initramfs()
+        self._configure_initramfs()
 
         self._step(95, "[limine]   Installing Limine bootloader (UEFI/BIOS) + Limine.png...")
         install_limine(
@@ -630,6 +506,7 @@ class LarpInstaller:
             ucode_pkg=ucode,
             extra_cmdline=gpu_plan.cmdline_params if nvidia_ready else [],
             log=self.log,
+            preserve_efi=preserve_efi,
         )
 
         self._step(98, "[cleanup]  Saving install log, syncing disks & unmounting /mnt...")
@@ -639,7 +516,5 @@ class LarpInstaller:
             log_file.write_text("\n".join(self._log_buffer) + "\n", encoding="utf-8")
         except Exception:
             pass
-        run_cmd(["sync"], log=self.log, check=False)
-        unmount_target(self.target, log=self.log)
-
-        self._step(100, "[done]     Larp Linux installation completed!")
+        run_cmd(["sync"], log=self.log)
+        unmount_target(self.target, log=self.log, check=True)

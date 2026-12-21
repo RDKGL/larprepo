@@ -115,6 +115,8 @@ def install_limine(
     ucode_pkg: Optional[str] = None,
     extra_cmdline: Optional[list[str]] = None,
     log: Optional[LogCallback] = None,
+    *,
+    preserve_efi: bool = False,
 ) -> None:
     """Install Limine bootloader automatically (UEFI or BIOS) + apply Limine.png wallpaper."""
     target = Path(target_mount)
@@ -153,15 +155,15 @@ def install_limine(
         if not efi_src.is_file():
             raise RuntimeError(f"Не найден {efi_src} - проверьте, установлен ли пакет limine")
 
-        # Install both to /EFI/limine and fallback /EFI/BOOT + limine.conf right next to BOOTX64.EFI
         efi_limine_dir = boot_dir / "EFI" / "limine"
-        efi_boot_dir = boot_dir / "EFI" / "BOOT"
         efi_limine_dir.mkdir(parents=True, exist_ok=True)
-        efi_boot_dir.mkdir(parents=True, exist_ok=True)
-
         shutil.copy2(efi_src, efi_limine_dir / "BOOTX64.EFI")
-        shutil.copy2(efi_src, efi_boot_dir / "BOOTX64.EFI")
         (efi_limine_dir / "limine.conf").write_text(conf_text, encoding="utf-8")
+
+        if not preserve_efi:
+            efi_boot_dir = boot_dir / "EFI" / "BOOT"
+            efi_boot_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(efi_src, efi_boot_dir / "BOOTX64.EFI")
 
         efi_part_num = _extract_part_number(layout.boot_part)
 
@@ -177,7 +179,7 @@ def install_limine(
                 "--unicode",
             ],
             log=log,
-            check=False,
+            check=preserve_efi,
         )
     else:
         if log:

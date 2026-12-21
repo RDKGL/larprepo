@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import subprocess
+from tempfile import TemporaryDirectory
 import time
 from typing import Optional
 
@@ -126,8 +127,10 @@ def get_uuid(device: str) -> str:
     return out
 
 
-def unmount_target(mount_point: str = "/mnt", log: Optional[LogCallback] = None) -> None:
-    run_cmd(["umount", "-R", mount_point], log=log, check=False)
+def unmount_target(
+    mount_point: str = "/mnt", log: Optional[LogCallback] = None, *, check: bool = False,
+) -> None:
+    run_cmd(["umount", "-R", mount_point], log=log, check=check)
 
 
 def _release_disk_busy(disk: str, log: Optional[LogCallback] = None) -> None:
@@ -240,6 +243,8 @@ def mount_manual_partitions(
     format_boot: bool = True,
     mount_point: str = "/mnt",
     log: Optional[LogCallback] = None,
+    *,
+    boot_paths_to_check: tuple[str, ...] = (),
 ) -> PartitionLayout:
     """Format and mount user-selected Boot/EFI and Root partitions from manual partitioning."""
     uefi = is_uefi()
@@ -253,6 +258,18 @@ def mount_manual_partitions(
             log(f"[disk] Ручная разметка: форматирование {boot_part} (FAT32) и {root_part} ({filesystem})...")
         run_cmd(["mkfs.fat", "-F", "32", "-n", "LARPBOOT", boot_part], log=log)
     else:
+        if uefi and boot_paths_to_check:
+            with TemporaryDirectory(prefix="larp-esp-") as esp:
+                run_cmd(["mount", "-t", "vfat", "-o", "ro", boot_part, esp], log=log)
+                try:
+                    conflicts = [name for name in boot_paths_to_check if (Path(esp) / name).exists()]
+                finally:
+                    run_cmd(["umount", esp], log=log)
+                if conflicts:
+                    raise RuntimeError(
+                        f"EFI partition {boot_part} already contains: {', '.join(conflicts)}. "
+                        "Select a separate boot partition for Larp Linux."
+                    )
         if log:
             log(f"[disk] Ручная разметка: сохранение существующего {boot_part} (dual-boot), форматирование {root_part} ({filesystem})...")
 

@@ -1,6 +1,6 @@
-# larprepo — Official Package, Dotfiles & NVIDIA Driver Repository for Larp Linux
+# larprepo — Official Package & NVIDIA Driver Repository for Larp Linux
 
-Official pacman repository for **Larp Linux** — installer, window manager configs, curated wallpapers, gaming & update utilities, and prebuilt legacy NVIDIA driver branches (`nvidia580`, `nvidia470`, `nvidia390`) **without requiring Chaotic-AUR or AUR on user systems**.
+Official pacman repository for **Larp Linux** — installer, curated wallpapers, gaming & update utilities, and prebuilt legacy NVIDIA driver branches (`nvidia580`, `nvidia470`, `nvidia390`) **without requiring Chaotic-AUR or AUR on user systems**.
 
 ## Add to `/etc/pacman.conf`
 
@@ -32,7 +32,6 @@ Each metapackage installs the matching `dkms`, `utils` (`nvidia-smi`), `opencl`,
 - **`larp-drivers`** — Automatic GPU detection & driver manager (`sudo larp-drivers`).
 - **`larp-wallpapers`** — Official Larp Linux wallpaper collection (`/usr/share/backgrounds/larplinux/`).
 - **`larp-sddm-theme`** — Wuthering Waves animated Qt6 SDDM theme.
-- **`i3-larp-config`**, **`bspwm-larp-config`**, **`awesome-larp-config`**, **`hyprland-larp-config`**, **`sway-larp-config`**, **`niri-larp-config`** — Larp Linux Dark Noir WM configs.
 - **`larp-gaming`** — One-shot Gaming Setup installer (Steam, MangoHud, GOverlay, GameMode, Gamescope, Wine-Staging, Lutris, Heroic, ProtonUp-Qt).
 - **`larp-update`** — System health checker, updater, and daily tray update notifier.
 - **`paru-bin`** — Prebuilt `paru` AUR helper.

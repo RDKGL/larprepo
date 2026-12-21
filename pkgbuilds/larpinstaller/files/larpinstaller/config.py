@@ -115,94 +115,35 @@ AVAILABLE_KERNELS = [
     ("linux-zen", "Desktop / gaming / low-latency kernel"),
 ]
 
-AVAILABLE_DESKTOPS = [
-    ("console", "Console / TTY Only (minimal, no GUI)"),
-    ("i3", "i3wm (X11) - Larp Linux Noir (i3-larp-config + SDDM)"),
-    ("bspwm", "bspwm (X11) - Larp Linux Noir (bspwm-larp-config + SDDM)"),
-    ("awesome", "AwesomeWM (X11) - Larp Linux Noir (awesome-larp-config + SDDM)"),
-    ("hyprland", "Hyprland (Wayland) - Larp Linux Noir (hyprland-larp-config + SDDM)"),
-    ("sway", "Sway (Wayland) - Larp Linux Noir (sway-larp-config + SDDM)"),
-    ("niri", "Niri (Wayland) - Larp Linux Noir (niri-larp-config + SDDM)"),
-]
-
-# Complete out-of-the-box console system packages for Larp Linux
+# Shared packages for both console and graphical installations
 BASE_PACKAGES = [
-    # Core Arch base & firmware
     "base",
+    "base-devel",
+    "paru-bin",
+    "sddm",
     "linux-firmware",
     "sof-firmware",
-    "base-devel",
-    "git",
     "sudo",
-    "zram-generator",
-    "reflector",
-    "pacman-contrib",
-    # Bootloader (Limine UEFI + BIOS)
     "limine",
     "efibootmgr",
-    # Audio stack (PipeWire + WirePlumber + ALSA)
     "pipewire",
     "pipewire-alsa",
     "pipewire-pulse",
-    "pipewire-jack",
     "wireplumber",
     "alsa-utils",
-    # Bluetooth
     "bluez",
     "bluez-utils",
-    # Base graphics & 32-bit multilib runtime
-    # NOTE: vulkan-icd-loader / lib32-vulkan-icd-loader are added by gpu.py AFTER
-    # the exact concrete vulkan-* driver so pacman --noconfirm never pulls
-    # incompatible nvidia-utils (620.xx) as the alphabetical #1 vulkan-driver provider!
     "mesa",
-    "lib32-mesa",
-    "lib32-pipewire",
-    # Console & system fonts (Cyrillic + Unicode + Nerd Icons for fastfetch + Emoji)
     "terminus-font",
-    "fontconfig",
-    "ttf-jetbrains-mono-nerd",
-    "noto-fonts",
-    "noto-fonts-cjk",
-    "noto-fonts-emoji",
-    "ttf-dejavu",
-    "ttf-liberation",
-    # Essential console tools & filesystem utilities
-    "fastfetch",
     "nano",
-    "vim",
-    "htop",
-    "btop",
-    "larp",
-    "larp-gaming",
-    "larp-update",
-    "larp-drivers",
     "bash-completion",
     "man-db",
-    "curl",
-    "wget",
-    "unzip",
-    "7zip",
     "pciutils",
     "usbutils",
     "dosfstools",
     "ntfs-3g",
     "exfatprogs",
 ]
-
-# Everyday GUI applications installed automatically for every graphical WM/DE
-DESKTOP_BASE_APPS = [
-    "firefox",
-    "dolphin",
-    "ark",
-    "unrar",
-    "breeze-icons",
-    "kio-extras",
-    "ffmpegthumbs",
-    "qt6ct",
-    "xdg-user-dirs",
-    "larp-wallpapers",
-]
-
 
 def resolve_vconsole_keymap(layouts: list[str], toggle: str) -> str:
     """
@@ -278,7 +219,6 @@ class InstallConfig:
     filesystem: str = "btrfs"                         # btrfs | ext4 | xfs
     swap_zram: bool = True
     kernels: list[str] = field(default_factory=lambda: ["linux"])
-    desktop: str = "console"                          # "console" | "i3"
     gpu_drivers: str = "auto"                         # "auto" | "skip"
     hostname: str = "larplinux"
     root_password: str = ""
