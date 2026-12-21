@@ -106,9 +106,8 @@ KEYBOARD_TOGGLE_OPTIONS: list[tuple[str, str]] = [
     ("", "None (single layout)"),
 ]
 
+LARPREPO_URL = "https://raw.githubusercontent.com/RDKGL/larprepo/main/$arch"
 LARPREPO_RELEASE_URL = "https://github.com/RDKGL/larprepo/releases/latest/download"
-LARPREPO_FALLBACK_URL = "https://raw.githubusercontent.com/RDKGL/larprepo/main/$arch"
-LARPREPO_URL = LARPREPO_RELEASE_URL
 
 AVAILABLE_KERNELS = [
     ("linux", "Vanilla Arch Linux kernel (default)"),

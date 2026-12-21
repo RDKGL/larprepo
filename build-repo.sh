@@ -40,9 +40,18 @@ if [[ -d "$PROJECT_ROOT/wallpapers" && -d "$REPO_ROOT/pkgbuilds/larp-wallpapers"
     cp -f "$PROJECT_ROOT/wallpapers/"* "$REPO_ROOT/pkgbuilds/larp-wallpapers/files/" 2>/dev/null || true
 fi
 
+# NVIDIA metapackages live exclusively in the [larp-nvidia] GitHub Release repo
+rm -f "$X86_DIR"/nvidia390-*.pkg.tar.* "$X86_DIR"/nvidia470-*.pkg.tar.* "$X86_DIR"/nvidia580-*.pkg.tar.*
+
 for pkgdir in "$REPO_ROOT"/pkgbuilds/*; do
     [[ -f "$pkgdir/PKGBUILD" ]] || continue
     pkgname="$(basename "$pkgdir")"
+    case "$pkgname" in
+        nvidia390|nvidia470|nvidia580)
+            echo "[larprepo] Skipping $pkgname (published exclusively in [larp-nvidia] GitHub Release)"
+            continue
+            ;;
+    esac
     echo "[larprepo] Building $pkgname..."
     rm -f "$X86_DIR/${pkgname}"-*.pkg.tar.*
     (
@@ -54,9 +63,15 @@ for pkgdir in "$REPO_ROOT"/pkgbuilds/*; do
     )
 done
 
-echo "[larprepo] Updating pacman repository database..."
+echo "[larprepo] Updating unified pacman repository database..."
 rm -f "$X86_DIR"/larprepo.db* "$X86_DIR"/larprepo.files*
-repo-add "$X86_DIR/larprepo.db.tar.gz" "$X86_DIR"/*.pkg.tar.*
+NVIDIA_STAGE_DIR="$REPO_ROOT/staging/release"
+DB_PKGS=("$X86_DIR"/*.pkg.tar.*)
+if [[ -d "$NVIDIA_STAGE_DIR" ]] && ls "$NVIDIA_STAGE_DIR"/*.pkg.tar.zst >/dev/null 2>&1; then
+    echo "[larprepo] Including NVIDIA Release packages from $NVIDIA_STAGE_DIR in unified larprepo.db..."
+    DB_PKGS+=("$NVIDIA_STAGE_DIR"/*.pkg.tar.zst)
+fi
+repo-add "$X86_DIR/larprepo.db.tar.gz" "${DB_PKGS[@]}"
 
 # IMPORTANT for GitHub Raw hosting:
 # raw.githubusercontent.com serves symlinks as plain text, so replace .db/.files symlinks with real copies!

@@ -4,13 +4,13 @@ Official pacman repository for **Larp Linux** — installer, window manager conf
 
 ## Add to `/etc/pacman.conf`
 
-Releases host the full repository snapshot (`larprepo.db` + all `.pkg.tar.zst` assets):
+One single `[larprepo]` section with two servers: regular packages are fetched from `main/$arch`, while large prebuilt NVIDIA drivers & libraries (`nvidia580`, `nvidia470`, `nvidia390`) are hosted exclusively in GitHub Releases:
 
 ```ini
 [larprepo]
 SigLevel = Optional TrustAll
-Server = https://github.com/RDKGL/larprepo/releases/latest/download
 Server = https://raw.githubusercontent.com/RDKGL/larprepo/main/$arch
+Server = https://github.com/RDKGL/larprepo/releases/latest/download
 ```
 
 ## One-Command NVIDIA Legacy Drivers (No AUR / No Chaotic-AUR)

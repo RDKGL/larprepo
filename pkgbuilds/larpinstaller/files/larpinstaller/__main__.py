@@ -10,13 +10,10 @@ import time
 import urllib.request
 
 from . import __full_version__, __version__
-from .config import LARPREPO_FALLBACK_URL, LARPREPO_URL
+from .config import LARPREPO_URL
 from .tui.menu import run_tui
 
-_LARPREPO_DB_PROBE_URLS = (
-    "https://github.com/RDKGL/larprepo/releases/latest/download/larprepo.db",
-    "https://raw.githubusercontent.com/RDKGL/larprepo/main/x86_64/larprepo.db",
-)
+_LARPREPO_DB_PROBE_URL = "https://raw.githubusercontent.com/RDKGL/larprepo/main/x86_64/larprepo.db"
 
 
 def is_live_iso() -> bool:
@@ -43,20 +40,17 @@ def _ver_is_newer(remote_ver: str, local_ver: str) -> bool:
 
 
 def _has_larprepo_network() -> bool:
-    """Fast HTTPS reachability check to [larprepo] (Releases primary, Raw fallback)."""
-    for url in _LARPREPO_DB_PROBE_URLS:
-        try:
-            req = urllib.request.Request(
-                url,
-                method="HEAD",
-                headers={"User-Agent": f"larpinstaller/{__full_version__}"},
-            )
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                if 200 <= resp.status < 400:
-                    return True
-        except Exception:
-            continue
-    return False
+    """Fast HTTPS reachability check to [larprepo] (never hangs offline)."""
+    try:
+        req = urllib.request.Request(
+            _LARPREPO_DB_PROBE_URL,
+            method="HEAD",
+            headers={"User-Agent": f"larpinstaller/{__full_version__}"},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return 200 <= resp.status < 400
+    except Exception:
+        return False
 
 
 def _write_isolated_larprepo_conf() -> Path:
@@ -73,8 +67,7 @@ def _write_isolated_larprepo_conf() -> Path:
         "\n"
         "[larprepo]\n"
         "SigLevel = Optional TrustAll\n"
-        f"Server = {LARPREPO_URL}\n"
-        f"Server = {LARPREPO_FALLBACK_URL}\n",
+        f"Server = {LARPREPO_URL}\n",
         encoding="utf-8",
     )
     return conf_path

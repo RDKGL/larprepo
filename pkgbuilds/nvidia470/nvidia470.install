@@ -1,10 +1,51 @@
+_configure_mkinitcpio_and_limine() {
+    local mkconf="/etc/mkinitcpio.conf"
+    if [[ -f "$mkconf" ]]; then
+        python3 - "$mkconf" <<'PY' 2>/dev/null || true
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+txt = p.read_text(encoding="utf-8")
+want = ["nvidia", "nvidia_modeset", "nvidia_uvm", "nvidia_drm"]
+def patch(m):
+    mods = m.group(1).split()
+    for w in want:
+        if w not in mods:
+            mods.append(w)
+    return f"MODULES=({' '.join(mods)})"
+new_txt = re.sub(r"^MODULES=\(([^)]*)\)", patch, txt, count=1, flags=re.MULTILINE)
+if new_txt != txt:
+    p.write_text(new_txt, encoding="utf-8")
+PY
+    fi
+
+    for lconf in /boot/limine.conf /boot/limine/limine.conf /boot/EFI/limine/limine.conf; do
+        [[ -f "$lconf" ]] || continue
+        python3 - "$lconf" <<'PY' 2>/dev/null || true
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+lines = p.read_text(encoding="utf-8").splitlines()
+changed = False
+out = []
+for line in lines:
+    if line.lstrip().startswith("cmdline:"):
+        if "nvidia_drm.modeset=1" not in line:
+            line += " nvidia_drm.modeset=1"
+            changed = True
+    out.append(line)
+if changed:
+    p.write_text("\n".join(out) + "\n", encoding="utf-8")
+PY
+    done
+}
+
 post_install() {
+    _configure_mkinitcpio_and_limine
     if command -v systemctl >/dev/null 2>&1; then
         systemctl enable nvidia-suspend.service nvidia-hibernate.service nvidia-resume.service >/dev/null 2>&1 || true
     fi
-    echo "==> [nvidia470] Драйвер NVIDIA 470xx и конфиги KMS установлены."
-    echo "==> Убедитесь, что установлены headers для вашего ядра (рекомендуется linux-lts + linux-lts-headers)."
-    echo "==> После перезагрузки проверьте работу командой: nvidia-smi"
+    echo "==> [nvidia470] Драйвер NVIDIA 470xx установлен: модули добавлены в mkinitcpio.conf, DRM modeset=1 включён."
 }
 
 post_upgrade() {
