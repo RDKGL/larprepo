@@ -1,0 +1,13 @@
+post_install() {
+    local uid user
+    while read -r uid user _; do
+        [[ "$uid" != 0 && -S "/run/user/$uid/bus" ]] || continue
+        systemctl --user --machine="$user@.host" daemon-reload 2>/dev/null &&
+            systemctl --user --machine="$user@.host" start --no-block larp-wallpapers-copy.service 2>/dev/null
+    done < <(loginctl list-users --no-legend --no-pager 2>/dev/null)
+    return 0
+}
+
+post_upgrade() {
+    post_install
+}

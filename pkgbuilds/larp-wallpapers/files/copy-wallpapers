@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+if [ "$(id -u)" -eq 0 ] || [ ! -d "${HOME:-}" ]; then
+    exit 0
+fi
+
+source_dir="$(dirname -- "$0")/../../share/backgrounds/larplinux"
+destination="$HOME/LarpWallpapers"
+mkdir -p -- "$destination"
+for image in "$source_dir"/*; do
+    [ -f "$image" ] || continue
+    file="$destination/${image##*/}"
+    if [ ! -e "$file" ] && [ ! -L "$file" ]; then
+        cp --update=none --no-target-directory -- "$image" "$file"
+    fi
+done

@@ -192,6 +192,11 @@ def main() -> None:
         help="Симулировать видеокарту NVIDIA при проверке (напр. 'NVIDIA GeForce RTX 3060')",
     )
     parser.add_argument(
+        "--self-update",
+        action="store_true",
+        help="Проверить обновления установщика перед запуском",
+    )
+    parser.add_argument(
         "--no-self-update",
         action="store_true",
         help=argparse.SUPPRESS,
@@ -215,7 +220,7 @@ def main() -> None:
             print("Для безопасного просмотра интерфейса используйте: larpinstaller --demo")
             sys.exit(1)
 
-        if not args.no_self_update:
+        if args.self_update and not args.no_self_update:
             self_update_if_live()
 
     # Load cyr-sun16 on real Linux TTY so Cyrillic + half-blocks (▀▄█) + box-drawing render cleanly

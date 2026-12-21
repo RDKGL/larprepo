@@ -28,6 +28,7 @@ C_WARN = 6         # Yellow / warning
 C_CYAN = 7         # Secondary highlight
 C_HEADER = 8       # Bold white
 C_ERR = 9          # Red error
+C_QR = 10
 
 
 def init_colors() -> None:
@@ -67,6 +68,7 @@ def init_colors() -> None:
     curses.init_pair(C_CYAN, cyan, bg)
     curses.init_pair(C_HEADER, curses.COLOR_WHITE, bg)
     curses.init_pair(C_ERR, err, bg)
+    curses.init_pair(C_QR, curses.COLOR_BLACK, curses.COLOR_WHITE)
 
 
 def safe_addstr(win, y: int, x: int, text: str, attr: int = 0) -> None:

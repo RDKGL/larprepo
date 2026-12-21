@@ -19,7 +19,8 @@ from ..config import (
 from ..lib.disk import list_block_devices, list_partitions
 from ..lib.gpu import GpuPlan, build_gpu_plan
 from ..lib.installer import LarpInstaller
-from ..lib.mirrors import ARCH_MIRROR_COUNTRIES, detect_best_mirror
+from ..lib.mirrors import detect_best_mirror
+from ..sddm import QYLOCK_AUTHOR, QYLOCK_THEMES, SDDM_GALLERY_QR, SDDM_GALLERY_URL
 from ..lib.sys_utils import detect_hardware_steps, is_root, is_uefi
 from .anim import draw_spinning_larp
 from .art import (
@@ -44,6 +45,7 @@ from .widgets import (
     C_HEADER,
     C_NORMAL,
     C_OK,
+    C_QR,
     C_WARN,
     GLASSES_ART,
     draw_box,
@@ -148,7 +150,7 @@ def run_hardware_probe_screen(stdscr, lang: str, demo_mode: bool, demo_nvidia: s
     }
 
     def _probe_mirrors() -> None:
-        countries, label = detect_best_mirror(timeout=1.8)
+        countries, label = (["Worldwide"], "Worldwide") if demo_mode else detect_best_mirror(timeout=1.8)
         if label.startswith("Offline"):
             label = tr(lang, "probe_mirror_off")
         mirror_result["countries"] = countries
@@ -482,7 +484,7 @@ def step_single_choice(
     desc: str,
     art: list[str],
     options: list[tuple[str, str, str]],
-    current_value: str,
+    current_value: str | None,
     info_lines: list[str] | None = None,
     art_color: int = C_ACCENT,
 ) -> tuple[str, str]:
@@ -552,33 +554,33 @@ def step_single_choice(
 
 def step_keyboard(stdscr, cfg: InstallConfig) -> str:
     lang = cfg.ui_lang
-    nav, layouts = step_searchable_multi(
-        stdscr, cfg, 2,
-        tr(lang, "m_keyboard"), tr(lang, "w_s2_desc"),
-        ART_KEYBOARD, KEYBOARD_LAYOUTS, cfg.keyboard_layouts,
-        min_one=True, art_color=C_CYAN,
-    )
-    if nav == "back":
-        return "back"
-    cfg.keyboard_layouts = layouts
-
-    if len(cfg.keyboard_layouts) > 1:
-        toggle_opts = [
-            (code, ("Нет" if lang == "ru" else "None") if code == "" else label, "")
-            for code, label in KEYBOARD_TOGGLE_OPTIONS
-        ]
-        nav2, tog = step_single_choice(
+    layouts = cfg.keyboard_layouts
+    while True:
+        nav, layouts = step_searchable_multi(
             stdscr, cfg, 2,
-            tr(lang, "t_kbd_toggle"), tr(lang, "kbd_toggle_sub"),
-            ART_KEYBOARD, toggle_opts, cfg.keyboard_toggle or "grp:alt_shift_toggle",
-            art_color=C_CYAN,
+            tr(lang, "m_keyboard"), tr(lang, "w_s2_desc"),
+            ART_KEYBOARD, KEYBOARD_LAYOUTS, layouts,
+            min_one=True, art_color=C_CYAN,
         )
-        if nav2 == "back":
-            return step_keyboard(stdscr, cfg)
-        cfg.keyboard_toggle = tog
-    else:
-        cfg.keyboard_toggle = ""
-    return "next"
+        if nav == "back":
+            return "back"
+        toggle = ""
+        if len(layouts) > 1:
+            options = [
+                (code, format_toggle_label(code, lang), "")
+                for code, _ in KEYBOARD_TOGGLE_OPTIONS
+            ]
+            nav, toggle = step_single_choice(
+                stdscr, cfg, 2,
+                tr(lang, "t_kbd_toggle"), tr(lang, "kbd_toggle_sub"),
+                ART_KEYBOARD, options, cfg.keyboard_toggle if layouts == cfg.keyboard_layouts else None,
+                art_color=C_CYAN,
+            )
+            if nav == "back":
+                continue
+        cfg.keyboard_layouts = layouts
+        cfg.keyboard_toggle = toggle
+        return "next"
 
 
 def step_disk(stdscr, cfg: InstallConfig) -> str:
@@ -586,7 +588,11 @@ def step_disk(stdscr, cfg: InstallConfig) -> str:
     idx = 0
     while True:
         disks = list_block_devices(demo_mode=cfg.demo_mode)
-        mode_disp = tr(lang, "opt_manual") if cfg.partition_mode == "manual" else tr(lang, "opt_auto")
+        mode_key = {"manual": "opt_manual", "auto": "opt_auto"}.get(cfg.partition_mode, "not_selected")
+        mode_disp = tr(lang, mode_key)
+        fs_disp = cfg.filesystem or tr(lang, "not_selected")
+        zram_disp = tr(lang, "not_selected" if cfg.swap_zram is None else "enabled" if cfg.swap_zram else "disabled")
+        boot_disp = tr(lang, "not_selected" if cfg.manual_format_boot is None else "w_disk_fmt_yes" if cfg.manual_format_boot else "w_disk_fmt_no")
         disk_disp = cfg.disk or tr(lang, "not_selected")
 
         if cfg.partition_mode == "manual":
@@ -596,9 +602,9 @@ def step_disk(stdscr, cfg: InstallConfig) -> str:
                 ("cfdisk",   tr(lang, "w_disk_cfdisk"),   tr(lang, "w_disk_cfdisk_val")),
                 ("boot",     tr(lang, "w_disk_boot"),     cfg.manual_boot_part or tr(lang, "not_selected")),
                 ("root",     tr(lang, "w_disk_root"),     cfg.manual_root_part or tr(lang, "not_selected")),
-                ("fmt_boot", tr(lang, "w_disk_fmt_boot"), tr(lang, "w_disk_fmt_yes") if cfg.manual_format_boot else tr(lang, "w_disk_fmt_no")),
-                ("fs",       tr(lang, "t_fs"),            cfg.filesystem),
-                ("zram",     tr(lang, "t_zram"),          tr(lang, "enabled") if cfg.swap_zram else tr(lang, "disabled")),
+                ("fmt_boot", tr(lang, "w_disk_fmt_boot"), boot_disp),
+                ("fs",       tr(lang, "t_fs"),            fs_disp),
+                ("zram",     tr(lang, "t_zram"),          zram_disp),
                 ("next",     tr(lang, "w_disk_next"),     ""),
             ]
         else:
@@ -606,22 +612,22 @@ def step_disk(stdscr, cfg: InstallConfig) -> str:
                 ("mode", tr(lang, "t_disk_mode"),   mode_disp),
                 ("disk", tr(lang, "t_disk_select"), disk_disp),
                 ("fs",   tr(lang, "t_fs"),          cfg.filesystem),
-                ("zram", tr(lang, "t_zram"),        tr(lang, "enabled") if cfg.swap_zram else tr(lang, "disabled")),
+                ("zram", tr(lang, "t_zram"),        zram_disp),
                 ("next", tr(lang, "w_disk_next"),   ""),
             ]
 
         idx = max(0, min(idx, len(rows) - 1))
 
         cy, cx, ch, cw = draw_wizard_chrome(
-            stdscr, cfg, 5, tr(lang, "m_disk"), tr(lang, "w_s5_desc"),
+            stdscr, cfg, 4, tr(lang, "m_disk"), tr(lang, "w_s4_desc"),
             ART_DISK, tr(lang, "w_user_hint"), art_color=C_ACCENT,
         )
 
         # Live scheme preview banner at top of right pane
         if cfg.partition_mode == "auto":
             preview = tr(lang, "w_disk_preview_uefi") if is_uefi() else tr(lang, "w_disk_preview_bios")
-            safe_addstr(stdscr, cy + 1, cx, f"• {preview} ({cfg.filesystem})"[:cw], curses.color_pair(C_CYAN))
-        else:
+            safe_addstr(stdscr, cy + 1, cx, f"• {preview} ({fs_disp})"[:cw], curses.color_pair(C_CYAN))
+        elif cfg.partition_mode == "manual":
             parts_now = list_partitions(cfg.disk, demo_mode=cfg.demo_mode) if cfg.disk else []
             p_summary = ", ".join(f"{p[0]} ({p[1].split(' ')[0]})" for p in parts_now[:4]) if parts_now else "-"
             safe_addstr(stdscr, cy + 1, cx, f"• Разделы: {p_summary}"[:cw] if lang == "ru" else f"• Partitions: {p_summary}"[:cw], curses.color_pair(C_CYAN))
@@ -649,11 +655,7 @@ def step_disk(stdscr, cfg: InstallConfig) -> str:
                 safe_addstr(stdscr, r, cx, line, curses.color_pair(C_ACCENT_INV) | curses.A_BOLD)
             else:
                 safe_addstr(stdscr, r, cx, f" ▶ {label:<{col1}} ", curses.color_pair(C_NORMAL))
-                is_missing = (
-                    (k == "disk" and not cfg.disk)
-                    or (k == "boot" and not cfg.manual_boot_part)
-                    or (k == "root" and not cfg.manual_root_part)
-                )
+                is_missing = val == tr(lang, "not_selected")
                 vc = curses.color_pair(C_WARN) if is_missing else (curses.color_pair(C_CYAN) if k == "cfdisk" else curses.color_pair(C_ACCENT))
                 safe_addstr(stdscr, r, cx + col1 + 4, v_trunc, vc)
             r += step_gap
@@ -728,7 +730,7 @@ def step_disk(stdscr, cfg: InstallConfig) -> str:
                     modal_info(stdscr, tr(lang, "no_parts_title"), [tr(lang, "no_parts_msg")], danger=True, lang=lang)
                 else:
                     cfg.manual_boot_part = modal_select_single(
-                        stdscr, tr(lang, "t_boot_part"), parts, cfg.manual_boot_part or parts[0][0], lang=lang,
+                        stdscr, tr(lang, "t_boot_part"), parts, cfg.manual_boot_part, lang=lang,
                     )
             elif act == "root":
                 parts = list_partitions(cfg.disk, demo_mode=cfg.demo_mode) if cfg.disk else []
@@ -737,10 +739,17 @@ def step_disk(stdscr, cfg: InstallConfig) -> str:
                     modal_info(stdscr, tr(lang, "no_parts_title"), [tr(lang, "no_parts_msg")], danger=True, lang=lang)
                 else:
                     cfg.manual_root_part = modal_select_single(
-                        stdscr, tr(lang, "t_root_part"), root_cands, cfg.manual_root_part or root_cands[0][0], lang=lang,
+                        stdscr, tr(lang, "t_root_part"), root_cands, cfg.manual_root_part, lang=lang,
                     )
             elif act == "fmt_boot":
-                cfg.manual_format_boot = not cfg.manual_format_boot
+                choice = modal_select_single(
+                    stdscr, tr(lang, "w_disk_fmt_boot"),
+                    [("yes", tr(lang, "w_disk_fmt_yes")), ("no", tr(lang, "w_disk_fmt_no"))],
+                    "" if cfg.manual_format_boot is None else "yes" if cfg.manual_format_boot else "no",
+                    lang=lang,
+                )
+                if choice:
+                    cfg.manual_format_boot = choice == "yes"
             elif act == "fs":
                 cfg.filesystem = modal_select_single(
                     stdscr, tr(lang, "t_fs"),
@@ -748,11 +757,21 @@ def step_disk(stdscr, cfg: InstallConfig) -> str:
                     cfg.filesystem, lang=lang,
                 )
             elif act == "zram":
-                cfg.swap_zram = not cfg.swap_zram
+                choice = modal_select_single(
+                    stdscr, tr(lang, "t_zram"),
+                    [("yes", tr(lang, "enabled")), ("no", tr(lang, "disabled"))],
+                    "" if cfg.swap_zram is None else "yes" if cfg.swap_zram else "no",
+                    lang=lang,
+                )
+                if choice:
+                    cfg.swap_zram = choice == "yes"
             elif act == "next":
-                if not cfg.disk:
-                    modal_info(stdscr, tr(lang, "err_missing_title"), [tr(lang, "not_selected")], danger=True, lang=lang)
-                elif cfg.partition_mode == "manual" and (not cfg.manual_boot_part or not cfg.manual_root_part or cfg.manual_boot_part == cfg.manual_root_part):
+                if not cfg.partition_mode or not cfg.disk or not cfg.filesystem or cfg.swap_zram is None:
+                    modal_info(stdscr, tr(lang, "err_missing_title"), [tr(lang, "disk_choices_required")], danger=True, lang=lang)
+                elif cfg.partition_mode == "manual" and (
+                    not cfg.manual_boot_part or not cfg.manual_root_part
+                    or cfg.manual_boot_part == cfg.manual_root_part or cfg.manual_format_boot is None
+                ):
                     modal_info(stdscr, tr(lang, "no_parts_title"), [tr(lang, "no_parts_msg")], danger=True, lang=lang)
                 else:
                     return "next"
@@ -766,7 +785,7 @@ def step_kernels(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> str:
 
     while True:
         cy, cx, ch, cw = draw_wizard_chrome(
-            stdscr, cfg, 6, tr(lang, "m_kernels"), tr(lang, "w_s6_desc"),
+            stdscr, cfg, 5, tr(lang, "m_kernels"), tr(lang, "w_s5_desc"),
             ART_KERNEL, tr(lang, "h_multi"), art_color=C_CYAN,
         )
 
@@ -796,11 +815,10 @@ def step_kernels(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> str:
         elif key == ord(" "):
             kname = AVAILABLE_KERNELS[idx][0]
             if kname in selected:
-                if len(selected) > 1:
-                    selected.remove(kname)
+                selected.remove(kname)
             else:
                 selected.append(kname)
-        elif key in (10, 13, curses.KEY_ENTER):
+        elif key in (10, 13, curses.KEY_ENTER) and selected:
             cfg.kernels = selected
             return "next"
         elif key == 27:
@@ -813,8 +831,8 @@ def step_gpu(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> str:
         f"• {gpu}" for gpu in gpu_plan.gpus
     ]
     nav, choice = step_single_choice(
-        stdscr, cfg, 7,
-        tr(lang, "m_gpu"), tr(lang, "w_s7_desc"),
+        stdscr, cfg, 6,
+        tr(lang, "m_gpu"), tr(lang, "w_s6_desc"),
         ART_GPU,
         [
             ("auto", tr(lang, "gpu_auto"), gpu_plan.summary(lang)),
@@ -832,15 +850,15 @@ def step_gpu(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> str:
 
 def step_network_and_host(stdscr, cfg: InstallConfig) -> str:
     lang = cfg.ui_lang
-    idx = 0
+    idx = 2 if cfg.hostname and cfg.network else 0
     while True:
         rows = [
-            ("hostname", tr(lang, "m_hostname"), cfg.hostname),
-            ("network",  tr(lang, "m_network"), cfg.network),
+            ("hostname", tr(lang, "m_hostname"), cfg.hostname or tr(lang, "not_selected")),
+            ("network",  tr(lang, "m_network"), cfg.network or tr(lang, "not_selected")),
             ("next",     tr(lang, "w_net_next"), ""),
         ]
         cy, cx, ch, cw = draw_wizard_chrome(
-            stdscr, cfg, 8, f"{tr(lang, 'm_network')} & {tr(lang, 'm_hostname')}", tr(lang, "w_s8_desc"),
+            stdscr, cfg, 7, f"{tr(lang, 'm_network')} & {tr(lang, 'm_hostname')}", tr(lang, "w_s7_desc"),
             ART_NETWORK, tr(lang, "w_user_hint"), art_color=C_CYAN,
         )
 
@@ -881,7 +899,68 @@ def step_network_and_host(stdscr, cfg: InstallConfig) -> str:
                     cfg.network, lang=lang,
                 )
             elif act == "next":
-                return "next"
+                if cfg.hostname and cfg.network:
+                    return "next"
+                modal_info(stdscr, tr(lang, "err_missing_title"), [tr(lang, "network_choices_required")], lang=lang)
+
+
+def sddm_theme_label(lang: str, theme: str) -> str:
+    if theme == "none":
+        return tr(lang, "sddm_none")
+    if theme == "standard":
+        return tr(lang, "sddm_standard")
+    return QYLOCK_THEMES.get(theme, tr(lang, "not_selected"))
+
+
+def show_sddm_gallery(stdscr, lang: str) -> bool:
+    quiet = "0000"
+    blank = "0" * (len(SDDM_GALLERY_QR) + 2 * len(quiet))
+    modules = [blank] * 4 + [quiet + row + quiet for row in SDDM_GALLERY_QR] + [blank] * 5
+    glyphs = {"00": " ", "01": "▄", "10": "▀", "11": "█"}
+    rows = [
+        "".join(glyphs[top + bottom] for top, bottom in zip(a, b))
+        for a, b in zip(modules[::2], modules[1::2])
+    ]
+
+    while True:
+        stdscr.erase()
+        h, w = stdscr.getmaxyx()
+        title = f"{tr(lang, 'sddm_gallery')} · Qylock / {QYLOCK_AUTHOR}"
+        hint = tr(lang, "sddm_gallery_hint")
+        for y, line, attr in (
+            (0, title, curses.color_pair(C_HEADER) | curses.A_BOLD),
+            (h - 2, SDDM_GALLERY_URL, curses.color_pair(C_ACCENT)),
+            (h - 1, hint, curses.color_pair(C_DIM)),
+        ):
+            safe_addstr(stdscr, y, max(0, (w - len(line)) // 2), line[:w - 1], attr)
+        if h >= len(rows) + 3 and w > len(rows[0]):
+            y = 1 + (h - len(rows) - 3) // 2
+            x = (w - len(rows[0])) // 2
+            for index, row in enumerate(rows):
+                safe_addstr(stdscr, y + index, x, row, curses.color_pair(C_QR))
+        stdscr.refresh()
+        key = stdscr.getch()
+        if key in (10, 13, curses.KEY_ENTER):
+            return True
+        if key == 27:
+            return False
+
+
+def step_sddm(stdscr, cfg: InstallConfig) -> str:
+    lang = cfg.ui_lang
+    if not show_sddm_gallery(stdscr, lang):
+        return "back"
+    options = [
+        (theme, sddm_theme_label(lang, theme), "")
+        for theme in ("none", "standard", *QYLOCK_THEMES)
+    ]
+    nav, theme = step_single_choice(
+        stdscr, cfg, 8, "SDDM", tr(lang, "sddm_desc"), ART_SUMMARY,
+        options, cfg.sddm_theme, info_lines=[f"Qylock · {QYLOCK_AUTHOR}"],
+    )
+    if nav == "next":
+        cfg.sddm_theme = theme
+    return nav
 
 
 def step_root_and_user(stdscr, cfg: InstallConfig) -> str:
@@ -999,7 +1078,7 @@ def step_summary_and_confirm(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> t
         summary_rows.extend([
             (tr(lang, "s_kernels"),  ", ".join(cfg.kernels)),
         ])
-        summary_rows.append((tr(lang, "s_apps"), "paru"))
+        summary_rows.append(("SDDM", sddm_theme_label(lang, cfg.sddm_theme)))
         summary_rows.extend([
             (tr(lang, "s_gpu"),      gpu_s),
             (tr(lang, "s_user"),     f"{cfg.username}@{cfg.hostname} (sudo)"),
@@ -1054,11 +1133,11 @@ def step_summary_and_confirm(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> t
                     ("1",  f"01 • {tr(lang, 'm_locale')}"),
                     ("2",  f"02 • {tr(lang, 'm_keyboard')}"),
                     ("3",  f"03 • {tr(lang, 'm_timezone')}"),
-                    ("4",  f"04 • {tr(lang, 'm_mirrors')}"),
-                    ("5",  f"05 • {tr(lang, 'm_disk')}"),
-                    ("6",  f"06 • {tr(lang, 'm_kernels')}"),
-                    ("7",  f"07 • {tr(lang, 'm_gpu')}"),
-                    ("8",  f"08 • {tr(lang, 'm_network')} & {tr(lang, 'm_hostname')}"),
+                    ("4",  f"04 • {tr(lang, 'm_disk')}"),
+                    ("5",  f"05 • {tr(lang, 'm_kernels')}"),
+                    ("6",  f"06 • {tr(lang, 'm_gpu')}"),
+                    ("7",  f"07 • {tr(lang, 'm_network')} & {tr(lang, 'm_hostname')}"),
+                    ("8",  "08 • SDDM"),
                     ("9",  f"09 • Root & {tr(lang, 'm_user')}"),
                 ]
                 chosen = modal_select_single(stdscr, tr(lang, "w_jump_title"), step_choices, "1", lang=lang)
@@ -1294,7 +1373,7 @@ def run_install_flow(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> None:
             (8,   f"[mirrors]  reflector: Arch mirrors ({mirrors_str}) + core/extra/multilib/larprepo..."),
             (18,  disk_msg),
             (28,  "[disk]     Mounting partitions to /mnt (DEMO)..."),
-            (42,  f"[pacstrap] Installing base, PipeWire, fonts, kernels ({kernels_str})" + "..."),
+            (42,  f"[pacstrap] Installing base and kernels ({kernels_str})..."),
             (54,  "[fstab]    Generating /etc/fstab" + (" + ZRAM..." if cfg.swap_zram else "...")),
             (64,  f"[locale]   Locale {cfg.locale}, keyboard {','.join(cfg.keyboard_layouts)} [{format_toggle_label(cfg.keyboard_toggle, lang)}]..."),
             (72,  "[audio]    Enabling PipeWire, WirePlumber, Bluetooth & network..."),
@@ -1303,6 +1382,8 @@ def run_install_flow(stdscr, cfg: InstallConfig, gpu_plan: GpuPlan) -> None:
             (94,  "[limine]   Installing Limine (UEFI/BIOS) + Limine.png + Early KMS + zstd initramfs..."),
             (100, "[done]     Larp Linux installation finished! (DEMO VISUAL)"),
         ]
+        if cfg.sddm_theme != "none":
+            steps.insert(4, (53, f"[pacstrap] SDDM: {sddm_theme_label(lang, cfg.sddm_theme)}"))
         log_lines: list[str] = []
         start_ts = time.monotonic()
         tick = 0
@@ -1453,24 +1534,7 @@ def run_tui(demo_mode: bool = False, demo_nvidia: str = "") -> None:
         # Step 0.5: Hardware probe + auto Arch mirror benchmark + GPU plan
         auto_mirrors, gpu_plan = run_hardware_probe_screen(stdscr, ui_lang, demo_mode=demo_mode, demo_nvidia=demo_nvidia)
 
-        cfg = InstallConfig(ui_lang=ui_lang, demo_mode=demo_mode)
-        if ui_lang == "ru":
-            cfg.locale = "ru_RU.UTF-8" if "ru_RU.UTF-8" in ALL_LOCALES else ALL_LOCALES[0]
-            cfg.keyboard_layouts = ["us", "ru"]
-            cfg.keyboard_toggle = "grp:alt_shift_toggle"
-            cfg.timezone = "UTC"
-        else:
-            cfg.locale = "en_US.UTF-8" if "en_US.UTF-8" in ALL_LOCALES else ALL_LOCALES[0]
-            cfg.keyboard_layouts = ["us"]
-            cfg.keyboard_toggle = ""
-            cfg.timezone = "UTC"
-
-        cfg.mirrors = auto_mirrors or ["Worldwide"]
-
-        disks = list_block_devices(demo_mode=demo_mode)
-        if demo_mode and disks:
-            cfg.disk = disks[0].path
-            cfg.disk_label = disks[0].label
+        cfg = InstallConfig(ui_lang=ui_lang, demo_mode=demo_mode, mirrors=auto_mirrors or ["Worldwide"])
 
         step = 1
         while True:
@@ -1504,30 +1568,23 @@ def run_tui(demo_mode: bool = False, demo_nvidia: str = "") -> None:
                     step = 4
 
             elif step == 4:
-                nav, vals = step_searchable_multi(
-                    stdscr, cfg, 4, tr(lang, "m_mirrors"), tr(lang, "w_s4_desc"),
-                    ART_MIRROR, ARCH_MIRROR_COUNTRIES, cfg.mirrors, min_one=True, art_color=C_ACCENT,
-                )
-                if nav == "back":
-                    step = 3
-                else:
-                    cfg.mirrors = vals
-                    step = 5
+                nav = step_disk(stdscr, cfg)
+                step = 3 if nav == "back" else 5
 
             elif step == 5:
-                nav = step_disk(stdscr, cfg)
+                nav = step_kernels(stdscr, cfg, gpu_plan)
                 step = 4 if nav == "back" else 6
 
             elif step == 6:
-                nav = step_kernels(stdscr, cfg, gpu_plan)
+                nav = step_gpu(stdscr, cfg, gpu_plan)
                 step = 5 if nav == "back" else 7
 
             elif step == 7:
-                nav = step_gpu(stdscr, cfg, gpu_plan)
+                nav = step_network_and_host(stdscr, cfg)
                 step = 6 if nav == "back" else 8
 
             elif step == 8:
-                nav = step_network_and_host(stdscr, cfg)
+                nav = step_sddm(stdscr, cfg)
                 step = 7 if nav == "back" else 9
 
             elif step == 9:

@@ -30,8 +30,12 @@ Each metapackage installs the matching `dkms`, `utils` (`nvidia-smi`), `opencl`,
 - **`larp`** — 3D rotating terminal animation (`larp`, `larp --yes`, `larp --333`, `larp --help`).
 - **`larpinstaller`** — Step-by-step TUI installer for Larp Linux (auto/manual disk layout, automatic Limine UEFI/BIOS, auto GPU drivers, mirror benchmark, `larp-live-menu`).
 - **`larp-drivers`** — Automatic GPU detection & driver manager (`sudo larp-drivers`).
-- **`larp-wallpapers`** — Official Larp Linux wallpaper collection (`/usr/share/backgrounds/larplinux/`).
+- **`larp-hello`** — Welcome window with shortcuts to wallpapers, documentation and issue reporting.
+- **`larp-wallpapers`** — Wallpaper collection available in KDE Plasma’s built-in wallpaper picker. Copies images into `~/LarpWallpapers` for signed-in users and at login. Existing files are kept.
 - **`larp-sddm-theme`** — Wuthering Waves animated Qt6 SDDM theme.
+- **`larp-sddm-qylock-*`** — Ten individually packaged themes from [Qylock](https://github.com/Darkkal44/qylock) by Abhaydev K A (Darkkal44) and contributors. The installer shows the gallery before the theme menu. When you select a theme, it installs the theme and enables SDDM at boot. Each package includes upstream artwork and font credits. Fonts that Qylock does not ship are outside these packages.
 - **`larp-gaming`** — One-shot Gaming Setup installer (Steam, MangoHud, GOverlay, GameMode, Gamescope, Wine-Staging, Lutris, Heroic, ProtonUp-Qt).
 - **`larp-update`** — System health checker, updater, and daily tray update notifier.
 - **`paru-bin`** — Prebuilt `paru` AUR helper.
+
+Open `larp-hello` from the application menu to browse `~/LarpWallpapers` in your file manager. In KDE Plasma, choose a Larp Linux image directly from the desktop wallpaper settings.

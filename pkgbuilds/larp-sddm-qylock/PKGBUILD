@@ -1,0 +1,106 @@
+# Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
+# Upstream theme collection by Darkkal44 and the Qylock contributors.
+pkgbase=larp-sddm-qylock
+pkgname=(
+    larp-sddm-qylock-genshin-impact
+    larp-sddm-qylock-honkai-star-rail
+    larp-sddm-qylock-nothing
+    larp-sddm-qylock-material-you
+    larp-sddm-qylock-material-you-dark
+    larp-sddm-qylock-pixel-cyberpunk
+    larp-sddm-qylock-pixel-dusk-city
+    larp-sddm-qylock-pixel-munchlax
+    larp-sddm-qylock-the-last-of-us
+    larp-sddm-qylock-nier-automata
+)
+pkgver=r1
+pkgrel=1
+pkgdesc="Qylock SDDM themes by Darkkal44"
+arch=('any')
+url="https://github.com/Darkkal44/qylock"
+license=('GPL-3.0-only')
+makedepends=('git')
+depends=(
+    'sddm'
+    'qt6-declarative'
+    'qt6-5compat'
+    'qt6-svg'
+    'qt6-multimedia'
+    'qt6-multimedia-ffmpeg'
+)
+source=("qylock::git+${url}.git#branch=main")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd "$srcdir/qylock"
+    printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+_package_qylock_theme() {
+    local id="$1" upstream="$2" name="$3"
+    local source_dir="$srcdir/qylock/themes/$upstream"
+    local theme_dir="$pkgdir/usr/share/sddm/themes/qylock-$id"
+    local package_name="larp-sddm-qylock-$id"
+    local doc_dir="$pkgdir/usr/share/doc/$package_name"
+    pkgdesc="$name SDDM theme from Qylock by Darkkal44"
+
+    if [[ ! -f "$source_dir/Main.qml" || ! -f "$source_dir/metadata.desktop" ]]; then
+        printf 'Missing Qylock SDDM theme at %s\n' "$source_dir" >&2
+        return 1
+    fi
+
+    install -dm755 "$theme_dir" "$doc_dir"
+    cp -a --no-preserve=ownership "$source_dir/." "$theme_dir/"
+    install -Dm644 "$srcdir/qylock/LICENSE" "$pkgdir/usr/share/licenses/$package_name/LICENSE"
+    install -m644 "$srcdir/qylock/README.md" "$doc_dir/UPSTREAM.md"
+    {
+        printf 'Theme collection: Qylock by Abhaydev K A (Darkkal44) and contributors\n'
+        printf 'Theme: %s\nSource: %s\nRevision: ' "$name" "$url"
+        git -C "$srcdir/qylock" rev-parse HEAD
+        printf 'See UPSTREAM.md for artwork, font, and contributor credits.\n'
+    } > "$doc_dir/CREDITS"
+}
+
+package_larp-sddm-qylock-genshin-impact() {
+    _package_qylock_theme genshin-impact Genshin 'Genshin Impact'
+}
+
+package_larp-sddm-qylock-honkai-star-rail() {
+    _package_qylock_theme honkai-star-rail star-rail 'Honkai: Star Rail'
+}
+
+package_larp-sddm-qylock-nothing() {
+    _package_qylock_theme nothing nothing 'Nothing'
+}
+
+package_larp-sddm-qylock-material-you() {
+    _package_qylock_theme material-you material-you 'Material You'
+}
+
+package_larp-sddm-qylock-material-you-dark() {
+    local upstream=material-you-dark
+    if [[ ! -d "$srcdir/qylock/themes/$upstream" && -d "$srcdir/qylock/themes/material-dark-you" ]]; then
+        upstream=material-dark-you
+    fi
+    _package_qylock_theme material-you-dark "$upstream" 'Material You Dark'
+}
+
+package_larp-sddm-qylock-pixel-cyberpunk() {
+    _package_qylock_theme pixel-cyberpunk pixel-cyberpunk 'Pixel · Cyberpunk'
+}
+
+package_larp-sddm-qylock-pixel-dusk-city() {
+    _package_qylock_theme pixel-dusk-city pixel-dusk-city 'Pixel · Dusk City'
+}
+
+package_larp-sddm-qylock-pixel-munchlax() {
+    _package_qylock_theme pixel-munchlax pixel-munchlax 'Pixel · Munchlax'
+}
+
+package_larp-sddm-qylock-the-last-of-us() {
+    _package_qylock_theme the-last-of-us last-of-us 'The Last of Us'
+}
+
+package_larp-sddm-qylock-nier-automata() {
+    _package_qylock_theme nier-automata nier-automata 'NieR: Automata'
+}

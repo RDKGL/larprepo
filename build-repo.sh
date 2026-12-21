@@ -40,9 +40,15 @@ if [[ -f "$PROJECT_ROOT/bin/larp-drivers" && -d "$REPO_ROOT/pkgbuilds/larp-drive
 fi
 
 if [[ -d "$PROJECT_ROOT/wallpapers" && -d "$REPO_ROOT/pkgbuilds/larp-wallpapers" ]]; then
-    rm -rf "$REPO_ROOT/pkgbuilds/larp-wallpapers/files"
-    mkdir -p "$REPO_ROOT/pkgbuilds/larp-wallpapers/files"
-    cp -f "$PROJECT_ROOT/wallpapers/"* "$REPO_ROOT/pkgbuilds/larp-wallpapers/files/" 2>/dev/null || true
+    (
+        shopt -s nullglob
+        image_dir="$REPO_ROOT/pkgbuilds/larp-wallpapers/files"
+        mkdir -p "$image_dir"
+        rm -f -- "$image_dir/"*.{png,jpg,jpeg,webp}
+        for image in "$PROJECT_ROOT/wallpapers/"*.{png,jpg,jpeg,webp}; do
+            cp -f -- "$image" "$image_dir/"
+        done
+    )
 fi
 
 # NVIDIA metapackages live exclusively in the [larp-nvidia] GitHub Release repo
@@ -58,11 +64,16 @@ for pkgdir in "$REPO_ROOT"/pkgbuilds/*; do
             ;;
     esac
     echo "[larprepo] Building $pkgname..."
-    rm -f "$X86_DIR/${pkgname}"-[0-9]*.pkg.tar.*
     (
         cd "$pkgdir"
         rm -rf pkg src ./*.pkg.tar.*
         makepkg -df --noconfirm
+        # A split PKGBUILD can publish several packages under names other than pkgbase.
+        for package in ./*.pkg.tar.*; do
+            [[ "$package" == *.sig ]] && continue
+            package_name="$(pacman -Qqp "$package")"
+            rm -f -- "$X86_DIR/${package_name}"-{[0-9],r[0-9]}*.pkg.tar.*
+        done
         cp -f ./*.pkg.tar.* "$X86_DIR/"
         rm -rf pkg src ./*.pkg.tar.*
     )

@@ -1,0 +1,14 @@
+# Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
+pkgname=larp-hello
+pkgver=1.0.0
+pkgrel=2
+pkgdesc="Larp Linux welcome window and desktop shortcuts"
+arch=('any')
+url="https://github.com/RDKGL/larprepo"
+license=('MIT')
+depends=('python' 'python-gobject' 'gtk3' 'larp-wallpapers')
+
+package() {
+    install -Dm755 "$startdir/files/larp-hello" "$pkgdir/usr/bin/larp-hello"
+    install -Dm644 "$startdir/files/larp-hello.desktop" "$pkgdir/usr/share/applications/larp-hello.desktop"
+}

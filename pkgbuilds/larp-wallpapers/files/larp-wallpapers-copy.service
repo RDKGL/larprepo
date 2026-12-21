@@ -1,0 +1,7 @@
+[Unit]
+Description=Copy the Larp Linux wallpaper collection into the user's home
+ConditionUser=!root
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/larplinux/copy-wallpapers

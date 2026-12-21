@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 import zoneinfo
 
+from .sddm import QYLOCK_THEMES
+
 
 def get_all_timezones() -> list[str]:
     try:
@@ -120,7 +122,6 @@ BASE_PACKAGES = [
     "base",
     "base-devel",
     "paru-bin",
-    "sddm",
     "linux-firmware",
     "sof-firmware",
     "sudo",
@@ -157,7 +158,7 @@ def resolve_vconsole_keymap(layouts: list[str], toggle: str) -> str:
             "grp:caps_toggle": "ruwin_cplk-UTF-8",
             "grp:ralt_toggle": "ruwin_alt-UTF-8",
         }
-        return mapping.get(toggle, "ruwin_alt_sh-UTF-8")
+        return mapping.get(toggle, "ru")
 
     if "ua" in layouts:
         return "ua-utf"
@@ -205,40 +206,53 @@ def format_toggle_label(toggle: str, lang: str = "en") -> str:
 @dataclass
 class InstallConfig:
     ui_lang: str = "en"                               # "en" | "ru"
-    locale: str = "en_US.UTF-8"
-    secondary_locale: str = "en_US.UTF-8"
-    keyboard_layouts: list[str] = field(default_factory=lambda: ["us", "ru"])
-    keyboard_toggle: str = "grp:alt_shift_toggle"
+    locale: str = ""
+    secondary_locale: str = ""
+    keyboard_layouts: list[str] = field(default_factory=list)
+    keyboard_toggle: str | None = None
     mirrors: list[str] = field(default_factory=lambda: ["Worldwide"])
     disk: str = ""                                    # e.g. /dev/nvme0n1
     disk_label: str = ""
-    partition_mode: str = "auto"                      # "auto" | "manual"
+    partition_mode: str = ""                          # "auto" | "manual"
     manual_boot_part: str = ""                        # e.g. /dev/nvme0n1p1
     manual_root_part: str = ""                        # e.g. /dev/nvme0n1p2
-    manual_format_boot: bool = True                   # False preserves existing EFI (dual-boot!)
-    filesystem: str = "btrfs"                         # btrfs | ext4 | xfs
-    swap_zram: bool = True
-    kernels: list[str] = field(default_factory=lambda: ["linux"])
-    gpu_drivers: str = "auto"                         # "auto" | "skip"
+    manual_format_boot: bool | None = None            # False preserves existing EFI
+    filesystem: str = ""                              # btrfs | ext4 | xfs
+    swap_zram: bool | None = None
+    kernels: list[str] = field(default_factory=list)
+    gpu_drivers: str = ""                            # "auto" | "skip"
     hostname: str = "larplinux"
     root_password: str = ""
     username: str = ""                                # Must be explicitly created
     user_password: str = ""                           # Must be explicitly set
     sudo: bool = True                                 # User is always sudo (wheel)
     network: str = "NetworkManager"                   # NetworkManager | iwd
-    timezone: str = "UTC"
+    timezone: str = ""
+    sddm_theme: str = ""                              # "none" | "standard" | Qylock theme
     demo_mode: bool = False
 
     @property
     def vconsole_keymap(self) -> str:
-        return resolve_vconsole_keymap(self.keyboard_layouts, self.keyboard_toggle)
+        return resolve_vconsole_keymap(self.keyboard_layouts, self.keyboard_toggle or "")
 
     def validate(self, lang: str = "ru") -> list[str]:
         ru = lang == "ru"
         errors: list[str] = []
+        if self.locale not in ALL_LOCALES:
+            errors.append("Выберите локаль системы" if ru else "Select a system locale")
+        if self.timezone not in ALL_TIMEZONES:
+            errors.append("Выберите часовой пояс" if ru else "Select a timezone")
+        if self.partition_mode not in ("auto", "manual"):
+            errors.append("Выберите способ разметки" if ru else "Select a partitioning mode")
+        if self.filesystem not in ("btrfs", "ext4", "xfs"):
+            errors.append("Выберите файловую систему" if ru else "Select a filesystem")
+        if self.swap_zram is None:
+            errors.append("Выберите, использовать ли ZRAM" if ru else "Choose whether to use ZRAM")
         if not self.disk:
             errors.append("Не выбран диск для установки" if ru else "No installation disk selected")
         if self.partition_mode == "manual":
+            if self.manual_format_boot is None:
+                errors.append("Укажите, форматировать ли EFI" if ru else "Choose whether to format EFI")
             if not self.manual_boot_part:
                 errors.append("Не выбран Boot/EFI раздел (ручная разметка)" if ru else "No Boot/EFI partition selected (manual mode)")
             if not self.manual_root_part:
@@ -249,6 +263,14 @@ class InstallConfig:
             errors.append("Нужно выбрать хотя бы одно ядро Linux" if ru else "Select at least one Linux kernel")
         if not self.keyboard_layouts:
             errors.append("Выберите хотя бы один язык клавиатуры" if ru else "Select at least one keyboard layout")
+        elif len(self.keyboard_layouts) > 1 and self.keyboard_toggle is None:
+            errors.append("Укажите сочетание для смены раскладки" if ru else "Choose a keyboard layout shortcut")
+        if self.gpu_drivers not in ("auto", "skip"):
+            errors.append("Выберите режим драйверов видеокарты" if ru else "Select a graphics driver mode")
+        if self.network not in ("NetworkManager", "iwd"):
+            errors.append("Выберите сетевой менеджер" if ru else "Select a network manager")
+        if self.sddm_theme not in ("none", "standard") and self.sddm_theme not in QYLOCK_THEMES:
+            errors.append("Выберите тему SDDM или пропустите SDDM" if ru else "Select an SDDM theme or skip SDDM")
         if not self.hostname.strip():
             errors.append("Имя хоста не может быть пустым" if ru else "Hostname cannot be empty")
         if not self.root_password:

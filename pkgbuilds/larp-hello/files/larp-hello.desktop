@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Larp Hello
+Name[ru]=Приветствие Larp Linux
+Comment=Open wallpapers and project resources
+Comment[ru]=Обои и документация проекта
+Exec=larp-hello
+Icon=help-about
+Terminal=false
+Categories=Utility;

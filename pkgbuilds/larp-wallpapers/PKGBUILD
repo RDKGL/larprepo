@@ -1,22 +1,56 @@
 # Maintainer: Larp Linux <https://github.com/RDKGL/larprepo>
 pkgname=larp-wallpapers
-pkgver=1.0.0
+pkgver=1.2.0
 pkgrel=1
-pkgdesc="Official Larp Linux curated wallpaper collection"
+pkgdesc="Larp Linux wallpaper collection for KDE Plasma and ~/LarpWallpapers"
 arch=('any')
 url="https://github.com/RDKGL/larprepo"
 license=('custom')
+depends=('coreutils' 'systemd')
+makedepends=('python-pillow')
+install=larp-wallpapers.install
 
 package() {
     local src="$startdir/files"
-    install -dm755 "$pkgdir/usr/share/backgrounds/larplinux"
-    install -dm755 "$pkgdir/usr/share/larplinux/wallpapers"
 
-    shopt -s nullglob
-    for img in "$src"/*.png "$src"/*.jpg "$src"/*.jpeg "$src"/*.webp; do
-        local base
-        base="$(basename "$img")"
-        install -Dm644 "$img" "$pkgdir/usr/share/backgrounds/larplinux/$base"
-        ln -sf "/usr/share/backgrounds/larplinux/$base" "$pkgdir/usr/share/larplinux/wallpapers/$base"
-    done
+    python - "$src" "$pkgdir" <<'PY'
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+
+from PIL import Image
+
+source, package = map(Path, sys.argv[1:])
+collection = package / "usr/share/backgrounds/larplinux"
+compat = package / "usr/share/larplinux/wallpapers"
+collection.mkdir(parents=True)
+compat.mkdir(parents=True)
+
+for image in sorted(source.iterdir()):
+    if not image.is_file() or image.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
+        continue
+    with Image.open(image) as data:
+        width, height = data.size
+    image_id = f"larp-{image.stem}"
+    plasma = package / "usr/share/wallpapers" / image_id
+    images = plasma / "contents/images"
+    images.mkdir(parents=True)
+
+    installed = collection / image.name
+    shutil.copyfile(image, installed)
+    installed.chmod(0o644)
+    (compat / image.name).symlink_to(f"/usr/share/backgrounds/larplinux/{image.name}")
+    os.link(installed, images / f"{width}x{height}{image.suffix.lower()}")
+    (plasma / "metadata.json").write_text(
+        json.dumps({"KPlugin": {"Id": image_id, "Name": f"Larp Linux — {image.stem}"}}, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+PY
+
+    install -Dm755 "$src/copy-wallpapers" "$pkgdir/usr/lib/larplinux/copy-wallpapers"
+    install -Dm644 "$src/larp-wallpapers-copy.service" "$pkgdir/usr/lib/systemd/user/larp-wallpapers-copy.service"
+    install -dm755 "$pkgdir/usr/lib/systemd/user/default.target.wants"
+    ln -s ../larp-wallpapers-copy.service "$pkgdir/usr/lib/systemd/user/default.target.wants/larp-wallpapers-copy.service"
 }

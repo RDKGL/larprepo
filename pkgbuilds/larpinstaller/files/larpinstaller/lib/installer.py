@@ -6,6 +6,7 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import Callable, Optional
 
 from ..config import BASE_PACKAGES, LARPREPO_RELEASE_URL, LARPREPO_URL, InstallConfig
+from ..sddm import QYLOCK_THEMES
 from .bootloader import install_limine
 from .disk import generate_fstab, mount_manual_partitions, partition_and_mount, unmount_target
 from .gpu import GpuPlan, build_gpu_plan, configure_gpu_in_chroot
@@ -158,6 +159,10 @@ class LarpInstaller:
             pkgs.extend(gpu_plan.pacman_packages)
 
         pkgs.extend(BASE_PACKAGES)
+        if self.cfg.sddm_theme == "standard":
+            pkgs.append("sddm")
+        elif self.cfg.sddm_theme in QYLOCK_THEMES:
+            pkgs.append(f"larp-sddm-qylock-{self.cfg.sddm_theme}")
 
         if self.cfg.swap_zram:
             pkgs.append("zram-generator")
@@ -204,8 +209,6 @@ class LarpInstaller:
         locales_to_enable = [f"{self.cfg.locale} UTF-8"]
         if self.cfg.secondary_locale and self.cfg.secondary_locale != self.cfg.locale:
             locales_to_enable.append(f"{self.cfg.secondary_locale} UTF-8")
-        if "en_US.UTF-8 UTF-8" not in locales_to_enable:
-            locales_to_enable.append("en_US.UTF-8 UTF-8")
 
         if locale_gen.is_file():
             content = locale_gen.read_text(encoding="utf-8")
@@ -252,6 +255,20 @@ class LarpInstaller:
     def _configure_initramfs(self) -> None:
         inject_mkinitcpio_hooks(Path(self.target) / "etc" / "mkinitcpio.conf")
         run_chroot(self.target, ["mkinitcpio", "-P"], log=self.log)
+
+    def _configure_sddm(self) -> None:
+        theme = self.cfg.sddm_theme
+        if theme == "none":
+            return
+        if theme in QYLOCK_THEMES:
+            target = Path(self.target)
+            theme_dir = f"qylock-{theme}"
+            if not (target / "usr/share/sddm/themes" / theme_dir / "Main.qml").is_file():
+                raise RuntimeError(f"SDDM theme is missing: {theme_dir}")
+            conf = target / "etc/sddm.conf.d/10-larp-theme.conf"
+            conf.parent.mkdir(parents=True, exist_ok=True)
+            conf.write_text(f"[Theme]\nCurrent={theme_dir}\n", encoding="utf-8")
+        run_chroot(self.target, ["systemctl", "enable", "sddm.service"], log=self.log)
 
     def _configure_hostname_network_and_audio(self) -> None:
         target = Path(self.target)
@@ -473,6 +490,7 @@ class LarpInstaller:
 
         self._step(26, f"[pacstrap] Installing base, PipeWire, fonts, GPU & kernels ({', '.join(self.cfg.kernels)})...")
         run_cmd(["pacstrap", "-K", self.target, *packages], log=self.log)
+        self._configure_sddm()
 
         self._step(54, "[fstab]    Generating /etc/fstab...")
         generate_fstab(self.target, log=self.log)
