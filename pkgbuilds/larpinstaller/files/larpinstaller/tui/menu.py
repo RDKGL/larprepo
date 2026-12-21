@@ -530,7 +530,16 @@ def step_single_choice(
                 row += 1
             row += 1
 
-        for i, (oid, label, sub) in enumerate(options):
+        option_heights = [3 if sub else 2 for _, _, sub in options]
+        available_rows = max(1, cy + ch - 1 - row)
+        start = idx
+        used_rows = option_heights[idx]
+        while start > 0 and used_rows + option_heights[start - 1] <= available_rows:
+            start -= 1
+            used_rows += option_heights[start]
+
+        for i in range(start, len(options)):
+            oid, label, sub = options[i]
             if row >= cy + ch - 1:
                 break
             marker = "■" if oid == current_value else "·"
@@ -544,7 +553,7 @@ def step_single_choice(
                 safe_addstr(stdscr, row, cx, line, attr)
                 if sub and row + 1 < cy + ch:
                     safe_addstr(stdscr, row + 1, cx + 4, sub[: cw - 4], curses.color_pair(C_DIM))
-            row += 3 if sub else 2
+            row += option_heights[i]
 
         stdscr.refresh()
         key = stdscr.getch()
@@ -1518,7 +1527,7 @@ def run_tui(demo_mode: bool = False, demo_nvidia: str = "") -> None:
             cfg.locale = "ru_RU.UTF-8" if "ru_RU.UTF-8" in ALL_LOCALES else ALL_LOCALES[0]
             cfg.keyboard_layouts = ["us", "ru"]
             cfg.keyboard_toggle = "grp:alt_shift_toggle"
-            cfg.timezone = "Asia/Yekaterinburg" if "Asia/Yekaterinburg" in ALL_TIMEZONES else "UTC"
+            cfg.timezone = "UTC"
         else:
             cfg.locale = "en_US.UTF-8" if "en_US.UTF-8" in ALL_LOCALES else ALL_LOCALES[0]
             cfg.keyboard_layouts = ["us"]
@@ -1588,7 +1597,12 @@ def run_tui(demo_mode: bool = False, demo_nvidia: str = "") -> None:
                     ART_DESKTOP,
                     [
                         ("console", tr(lang, "s_profile_val"), tr(lang, "desk_console")),
-                        ("i3", tr(lang, "s_desktop_i3"), tr(lang, "desk_i3")),
+                        ("i3", "i3wm · X11", ""),
+                        ("bspwm", "bspwm · X11", ""),
+                        ("awesome", "AwesomeWM · X11", ""),
+                        ("hyprland", "Hyprland · Wayland", ""),
+                        ("sway", "Sway · Wayland", ""),
+                        ("niri", "Niri · Wayland", ""),
                     ],
                     cfg.desktop, art_color=C_ACCENT,
                 )

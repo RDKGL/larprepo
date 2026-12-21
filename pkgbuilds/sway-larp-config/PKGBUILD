@@ -17,6 +17,7 @@ depends=(
     'slurp'
     'wl-clipboard'
     'kitty'
+    'fish'
     'xorg-xwayland'
     'xdg-desktop-portal-wlr'
     'xdg-desktop-portal-gtk'

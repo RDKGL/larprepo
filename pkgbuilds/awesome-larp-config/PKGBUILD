@@ -13,6 +13,7 @@ depends=(
     'feh'
     'i3lock'
     'kitty'
+    'fish'
     'maim'
     'xclip'
     'xss-lock'

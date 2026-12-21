@@ -15,6 +15,7 @@ depends=(
     'i3lock'
     'dunst'
     'kitty'
+    'fish'
     'maim'
     'xclip'
     'xss-lock'
